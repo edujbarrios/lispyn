@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.43.0 — 2026-12-03 — Developer tools and device-aware composition
+
+- Derive the CLI version from the package instead of hard-coding it.
+- Add read-only `schema`, `lint` and `explain` commands, plus trusted-source `inspect` and `export-python` commands.
+- Add `with-device` and `with-profiler` macros for explicit device selection and optional native PyTorch profiling.
+- Preserve the existing notebook, macro and runtime APIs; add regression tests, coverage reporting and cross-platform smoke tests that gate publication.
+- Document the new tools and their compile-time trust boundary.
+
+
 ## 0.42.0 — 2026-12-03 — First final release
 
 - Promote 0.42.0a1 to a final distribution without changing the macro or runtime API.

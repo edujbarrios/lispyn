@@ -10,6 +10,7 @@ import json
 from pathlib import Path
 import sys
 
+from . import __version__
 from .compiler import LispynError, check_source, run_hy
 from .notebooks import build_notebook, execute_notebook, write_notebook
 from .reproducibility import summarize_run
@@ -22,8 +23,21 @@ def parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         prog="lispyn", description="Create AI notebooks from Hy using native Python and PyTorch."
     )
-    p.add_argument("--version", action="version", version="lispyn 0.41.0a1")
+    p.add_argument("--version", action="version", version=f"lispyn {__version__}")
     sub = p.add_subparsers(dest="command", required=True)
+    schema = sub.add_parser("schema", help="List public macro signatures as JSON without expansion")
+    schema.add_argument("--macro", help="Return only the named public macro")
+    for name, description in (
+        ("lint", "Check Hy reader syntax without compilation"),
+        ("explain", "Describe top-level Hy forms without macro expansion"),
+        ("inspect", "Inspect generated Python notebook cells from trusted Hy"),
+    ):
+        action = sub.add_parser(name, help=description)
+        action.add_argument("source", type=Path)
+        action.add_argument("--json", action="store_true", help="Machine-readable output")
+    python_export = sub.add_parser("export-python", help="Translate trusted Hy to a Python script")
+    python_export.add_argument("source", type=Path)
+    python_export.add_argument("-o", "--output", type=Path, help="New .py file; defaults to source.py")
     health = sub.add_parser("doctor", help="Inspect installation and optional tools without modifying anything")
     health.add_argument("--json", action="store_true", help="Print machine-readable environment summary")
     for name, help_text in [
@@ -144,6 +158,35 @@ def parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     args = parser().parse_args(argv)
     try:
+        if args.command in ("schema", "lint", "explain", "inspect", "export-python"):
+            from .developer_tools import macro_schema, source_structure, inspect_source, export_python
+            if args.command == "schema":
+                print(json.dumps(macro_schema(args.macro), indent=2))
+                return 0
+            if args.command == "export-python":
+                path = export_python(args.source, args.output)
+                print(f"Exported Python: {path}")
+                return 0
+            if args.command == "inspect":
+                report = inspect_source(args.source)
+                if args.json:
+                    print(json.dumps(report, indent=2))
+                else:
+                    for cell in report["cells"]:
+                        print(f"# Cell {cell['index']} ({cell['type']})")
+                        print(cell["source"])
+                return 0
+            report = source_structure(args.source)
+            if args.json:
+                print(json.dumps(report, indent=2))
+            else:
+                print(f"{report['source']}: {'valid syntax' if report['ok'] else 'syntax error'}")
+                for issue in report["issues"]:
+                    print(issue)
+                if args.command == "explain":
+                    for form in report["forms"]:
+                        print(f"Line {form['line']}: {form['head']}")
+            return 0 if report["ok"] else 1
         if args.command == "doctor":
             report = inspect_environment()
             print(json.dumps(report, indent=2) if args.json else format_report(report))

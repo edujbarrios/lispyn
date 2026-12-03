@@ -1,4 +1,4 @@
-include README.md LICENSE NOTICE requirements.txt CITATION.cff
+include README.md LICENSE NOTICE requirements.txt CITATION.cff DEVELOPER_TOOLS.md
 recursive-include src/lispyn *.hy
 prune example_generated_notebooks
 prune examples

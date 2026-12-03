@@ -763,3 +763,34 @@
       ~@body
       (finally
         (.zero_grad ~optimizer-symbol)))))
+
+(defmacro with-device [bindings #* body]
+  "Bind an explicitly selected native PyTorch device without changing global defaults."
+  (if (or (not (isinstance bindings hy.models.List))
+          (!= (len bindings) 2)
+          (not (isinstance (get bindings 0) hy.models.Symbol))
+          (= (len body) 0))
+    (raise (ValueError "with-device expects [device requested] and a body"))
+    None)
+  (setv resolver (hy.gensym "lispyn_resolve_device"))
+  `(do
+    (import lispyn.devices [resolve-device :as ~resolver])
+    (setv ~(get bindings 0) (~resolver ~(get bindings 1)))
+    ~@body))
+
+(defmacro with-profiler [bindings #* body]
+  "Run a body inside a native PyTorch profiler, returning the completed profiler."
+  (if (or (not (isinstance bindings hy.models.List))
+          (!= (len bindings) 2)
+          (not (isinstance (get bindings 0) hy.models.Symbol))
+          (= (len body) 0))
+    (raise (ValueError "with-profiler expects [profiler activities] and a body"))
+    None)
+  (setv profiler-symbol (get bindings 0))
+  (setv profile-symbol (hy.gensym "lispyn_profile"))
+  `(do
+    (import torch.profiler [profile :as ~profile-symbol])
+    (setv ~profiler-symbol (~profile-symbol :activities ~(get bindings 1)))
+    (with [~profiler-symbol]
+      ~@body)
+    ~profiler-symbol))

@@ -1,6 +1,6 @@
 # Supported Lispyn macros
 
-**The complete Hy/Lisp macro reference — 89 macros, with usage examples.**
+**The complete Hy/Lisp macro reference — 91 macros, with usage examples.**
 
 Lispyn's API is **Hy macros**. They compose ordinary Python, pandas, PyTorch, Matplotlib and Jupyter; they do not replace those libraries. This file is the **single source of truth for supported macros**, grouped by AI notebook task (including research and production prototyping). The implementations live in [`src/lispyn/macros.hy`](../src/lispyn/macros.hy).
 
@@ -1280,6 +1280,31 @@ Returns a Matplotlib `Figure` and optionally saves `.png` or `.svg`. Supports th
 
 
 ---
+
+## Device selection and profiling
+
+### `with-device`
+
+**Purpose:** Bind a native PyTorch device, with explicit errors for unavailable accelerators. It does not move models or tensors, set a global default, or promise determinism. The binding is an ordinary Hy variable.
+
+```hy
+(require lispyn.macros [with-device])
+(import torch)
+(with-device [device "auto"]
+  (print (torch.zeros 2 :device device)))
+```
+
+### `with-profiler`
+
+**Purpose:** Run a body in a native PyTorch profiler using explicitly supplied activities. Return the completed profiler for inspection; profiling has overhead.
+
+```hy
+(require lispyn.macros [with-profiler])
+(import torch)
+(setv result (with-profiler [prof [torch.profiler.ProfilerActivity.CPU]]
+  (torch.ones 8)))
+(print (.table (.key_averages result)))
+```
 
 ## Other useful Lispyn commands (not macros)
 

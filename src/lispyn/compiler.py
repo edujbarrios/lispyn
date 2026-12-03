@@ -54,7 +54,7 @@ def compile_hy(source: Path, *, cwd: Path | None = None) -> str:
     )
     if result.returncode:
         raise LispynError(
-            "Hy compilation failed:\n" + (result.stderr.strip() or result.stdout.strip())
+            f"Hy compilation failed for {source.name}:\n" + (result.stderr.strip() or result.stdout.strip())
         )
     return result.stdout
 
