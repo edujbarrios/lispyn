@@ -12,7 +12,7 @@ def test_readme_links_to_examples_and_complete_catalog():
     assert "examples/showcase.hy" in readme
     assert "examples/quickstart.hy" in readme
     assert "supported_macros/README.md" in readme
-    assert "106 supported macros" in readme and "106 macros" in catalog
+    assert "123 supported macros" in readme and "123 macros" in catalog
     assert '(print "Lispyn checks passed!")' in example
     assert len(readme) < 8500
 

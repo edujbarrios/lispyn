@@ -898,3 +898,122 @@
   "Restore compatible epoch-boundary state."
   (setv helper (hy.gensym "lispyn_resume_training"))
   `(do (import lispyn.training_state [resume-training :as ~helper]) (~helper ~model ~optimizer ~path ~@options)))
+
+(defmacro binary-curves [actual scores]
+  "Compute tie-aware ROC and precision recall metrics."
+  (setv helper (hy.gensym "lispyn_binary_curves"))
+  `(do
+    (import lispyn.scientific [binary-curves :as ~helper])
+    (~helper ~actual ~scores)))
+
+(defmacro calibration-report [actual probabilities #* options]
+  "Summarize reliability bins Brier score and ECE."
+  (setv helper (hy.gensym "lispyn_calibration_report"))
+  `(do
+    (import lispyn.scientific [calibration-report :as ~helper])
+    (~helper ~actual ~probabilities ~@options)))
+
+(defmacro bootstrap-ci [values #* options]
+  "Compute a seeded percentile bootstrap mean interval."
+  (setv helper (hy.gensym "lispyn_bootstrap_ci"))
+  `(do
+    (import lispyn.scientific [bootstrap-ci :as ~helper])
+    (~helper ~values ~@options)))
+
+(defmacro paired-comparison [baseline candidate #* options]
+  "Estimate matched mean differences with bootstrap intervals."
+  (setv helper (hy.gensym "lispyn_paired_comparison"))
+  `(do
+    (import lispyn.scientific [paired-comparison :as ~helper])
+    (~helper ~baseline ~candidate ~@options)))
+
+(defmacro confidence-curve [runs #* options]
+  "Compute pointwise bootstrap intervals across independent runs."
+  (setv helper (hy.gensym "lispyn_confidence_curve"))
+  `(do
+    (import lispyn.scientific [confidence-curve :as ~helper])
+    (~helper ~runs ~@options)))
+
+(defmacro plot-roc [actual scores #* options]
+  "Plot binary ROC and AUC."
+  (setv helper (hy.gensym "lispyn_plot_roc"))
+  `(do
+    (import lispyn.scientific_plots [plot-roc :as ~helper])
+    (~helper ~actual ~scores ~@options)))
+
+(defmacro plot-pr [actual scores #* options]
+  "Plot precision recall with average precision."
+  (setv helper (hy.gensym "lispyn_plot_pr"))
+  `(do
+    (import lispyn.scientific_plots [plot-pr :as ~helper])
+    (~helper ~actual ~scores ~@options)))
+
+(defmacro plot-calibration [actual probabilities #* options]
+  "Plot reliability and calibration metrics."
+  (setv helper (hy.gensym "lispyn_plot_calibration"))
+  `(do
+    (import lispyn.scientific_plots [plot-calibration :as ~helper])
+    (~helper ~actual ~probabilities ~@options)))
+
+(defmacro plot-confidence [runs #* options]
+  "Plot pointwise bootstrap mean intervals."
+  (setv helper (hy.gensym "lispyn_plot_confidence"))
+  `(do
+    (import lispyn.scientific_plots [plot-confidence :as ~helper])
+    (~helper ~runs ~@options)))
+
+(defmacro plot-embeddings [coordinates #* options]
+  "Plot precomputed two dimensional embeddings."
+  (setv helper (hy.gensym "lispyn_plot_embeddings"))
+  `(do
+    (import lispyn.scientific_plots [plot-embeddings :as ~helper])
+    (~helper ~coordinates ~@options)))
+
+(defmacro plot-loss-landscape [x y losses #* options]
+  "Plot a precomputed loss surface."
+  (setv helper (hy.gensym "lispyn_plot_loss_landscape"))
+  `(do
+    (import lispyn.scientific_plots [plot-loss-landscape :as ~helper])
+    (~helper ~x ~y ~losses ~@options)))
+
+(defmacro grad-cam [model layer inputs target]
+  "Compute class specific Grad CAM from a selected layer."
+  (setv helper (hy.gensym "lispyn_grad_cam"))
+  `(do
+    (import lispyn.explainability [grad-cam :as ~helper])
+    (~helper ~model ~layer ~inputs ~target)))
+
+(defmacro integrated-gradients [model inputs target #* options]
+  "Compute straight path integrated gradients."
+  (setv helper (hy.gensym "lispyn_integrated_gradients"))
+  `(do
+    (import lispyn.explainability [integrated-gradients :as ~helper])
+    (~helper ~model ~inputs ~target ~@options)))
+
+(defmacro plot-grad-cam [heatmap #* options]
+  "Plot a normalized Grad CAM heatmap."
+  (setv helper (hy.gensym "lispyn_plot_grad_cam"))
+  `(do
+    (import lispyn.scientific_plots [plot-grad-cam :as ~helper])
+    (~helper ~heatmap ~@options)))
+
+(defmacro plot-attention [weights #* options]
+  "Plot a selected attention matrix."
+  (setv helper (hy.gensym "lispyn_plot_attention"))
+  `(do
+    (import lispyn.scientific_plots [plot-attention :as ~helper])
+    (~helper ~weights ~@options)))
+
+(defmacro plot-activations [activations #* options]
+  "Plot selected channel activation maps."
+  (setv helper (hy.gensym "lispyn_plot_activations"))
+  `(do
+    (import lispyn.scientific_plots [plot-activations :as ~helper])
+    (~helper ~activations ~@options)))
+
+(defmacro plot-feature-importance [values #* options]
+  "Plot mean absolute feature attributions."
+  (setv helper (hy.gensym "lispyn_plot_feature_importance"))
+  `(do
+    (import lispyn.scientific_plots [plot-feature-importance :as ~helper])
+    (~helper ~values ~@options)))

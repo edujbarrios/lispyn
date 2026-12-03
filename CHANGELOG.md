@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.45.0 — 2026-12-03 — Scientific & Explainable AI
+
+- Add 17 Hy macros covering tie-aware ROC/AUC and precision-recall/AP, calibration/Brier/ECE, seeded percentile bootstrap confidence intervals, paired mean differences, and pointwise learning-curve intervals.
+- Add native Matplotlib plots for ROC, PR, calibration, intervals, precomputed embeddings and loss landscapes, attention, activation channels, Grad-CAM and precomputed feature attributions; export PNG, SVG and PDF.
+- Add native single-sample PyTorch Grad-CAM and integrated gradients with explicit target indices, scoped hooks, restored train/eval flags and no parameter-gradient accumulation.
+- Document assumptions, held-out evaluation, attribution limitations and external SHAP/Captum interoperability (precomputed attribution arrays; no new dependencies on those libraries).
+- Add offline synthetic example, notebook compilation and numeric, plotting and PyTorch CPU regression tests. Retain all previous APIs.
+
+
 ## 0.44.0 — 2026-12-03 — Native neural architecture and experiment composition
 
 - Add 15 public Hy macros for experiment and pipeline functions, MLP/CNN/residual/attention/Transformer factories, losses, metrics, schedulers, device-aware mixed precision, forward hooks, activation capture and versioned training-state checkpoints.
