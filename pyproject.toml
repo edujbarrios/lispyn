@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "lispyn"
-version = "0.44.0"
+version = "0.45.0"
 description = "Build reusable Hy macros for native Python AI experiments and Jupyter notebooks."
 readme = "README.md"
 requires-python = ">=3.10"
@@ -29,6 +29,7 @@ dependencies = [
   "nbclient>=0.9,<1",
   "ipykernel>=6",
   "matplotlib>=3.8",
+  "numpy>=1.24",
 ]
 
 [project.optional-dependencies]

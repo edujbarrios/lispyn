@@ -41,6 +41,7 @@ EXAMPLE_SOURCES = (
     "text_lora.hy",
     "audio_features.hy",
     "neural_composition.hy",
+    "scientific_ai.hy",
 )
 
 

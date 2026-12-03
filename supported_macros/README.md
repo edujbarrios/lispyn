@@ -1,6 +1,6 @@
 # Supported Lispyn macros
 
-**The complete Hy/Lisp macro reference — 106 macros, with usage examples.**
+**The complete Hy/Lisp macro reference — 123 macros, with usage examples.**
 
 Lispyn's API is **Hy macros**. They compose ordinary Python, pandas, PyTorch, Matplotlib and Jupyter; they do not replace those libraries. This file is the **single source of truth for supported macros**, grouped by AI notebook task (including research and production prototyping). The implementations live in [`src/lispyn/macros.hy`](../src/lispyn/macros.hy).
 
@@ -1456,6 +1456,161 @@ Returns a Matplotlib `Figure` and optionally saves `.png` or `.svg`. Supports th
 ```hy
 (require lispyn.macros [resume-training])
 (setv progress (resume-training model optimizer "state.pt" :scheduler scheduler))
+```
+
+## Scientific evaluation and explainable AI
+
+### `binary-curves`
+
+**Purpose:** Binary score ranking; reports ROC AUC and average precision, not threshold optimization.
+
+```hy
+(require lispyn.macros [binary-curves])
+(binary-curves [0 1 0 1] [0.1 0.9 0.4 0.8])
+```
+
+### `calibration-report`
+
+**Purpose:** Equal-width nonempty bins, probability range checked. ECE depends on binning.
+
+```hy
+(require lispyn.macros [calibration-report])
+(calibration-report [0 1 0 1] [0.1 0.9 0.4 0.8] :bins 5)
+```
+
+### `bootstrap-ci`
+
+**Purpose:** Use independent observations; intervals are approximate, not guaranteed.
+
+```hy
+(require lispyn.macros [bootstrap-ci])
+(bootstrap-ci [0.81 0.84 0.83 0.85] :seed 42)
+```
+
+### `paired-comparison`
+
+**Purpose:** Candidate minus baseline; use matching independent pairs, not correlated CV folds as independent observations.
+
+```hy
+(require lispyn.macros [paired-comparison])
+(paired-comparison [0.8 0.81 0.82] [0.84 0.85 0.84] :seed 42)
+```
+
+### `confidence-curve`
+
+**Purpose:** Rows are independent runs with aligned epochs; pointwise, not simultaneous confidence bands.
+
+```hy
+(require lispyn.macros [confidence-curve])
+(confidence-curve [[1.0 0.7] [1.1 0.8] [0.9 0.6]])
+```
+
+### `plot-roc`
+
+**Purpose:** Native Matplotlib figure, tied scores handled jointly.
+
+```hy
+(require lispyn.macros [plot-roc])
+(plot-roc [0 1 0 1] [0.1 0.9 0.4 0.8] :save "roc.svg")
+```
+
+### `plot-pr`
+
+**Purpose:** Stepwise AP, not trapezoidal PR AUC.
+
+```hy
+(require lispyn.macros [plot-pr])
+(plot-pr [0 1 0 1] [0.1 0.9 0.4 0.8])
+```
+
+### `plot-calibration`
+
+**Purpose:** Marker size represents bin count; no calibration fitting.
+
+```hy
+(require lispyn.macros [plot-calibration])
+(plot-calibration [0 1 0 1] [0.1 0.9 0.4 0.8])
+```
+
+### `plot-confidence`
+
+**Purpose:** Rows must be independent runs; equal epoch counts.
+
+```hy
+(require lispyn.macros [plot-confidence])
+(plot-confidence [[1.0 0.7] [1.1 0.8] [0.9 0.6]] :save "ci.pdf")
+```
+
+### `plot-embeddings`
+
+**Purpose:** Provide coordinates from PCA, UMAP or another method; no fitting performed.
+
+```hy
+(require lispyn.macros [plot-embeddings])
+(plot-embeddings [[0 1] [1 0] [2 3]] :labels ["a" "a" "b"])
+```
+
+### `plot-loss-landscape`
+
+**Purpose:** No perturbation of model weights; loss grid shape is y by x.
+
+```hy
+(require lispyn.macros [plot-loss-landscape])
+(plot-loss-landscape [-1 0 1] [-1 0 1] [[2 1 2] [1 0 1] [2 1 2]])
+```
+
+### `grad-cam`
+
+**Purpose:** Single NCHW input; target layer must run once and emit NCHW. Avoid downstream in-place modification of its output. Class score tensor only. Not causal proof.
+
+```hy
+(require lispyn.macros [grad-cam])
+(setv heat (grad-cam model layer image 0))
+```
+
+### `integrated-gradients`
+
+**Purpose:** Single sample, explicit class index and optional matching baseline; trapezoid approximation, no causal proof.
+
+```hy
+(require lispyn.macros [integrated-gradients])
+(setv attr (integrated-gradients model inputs 0 :steps 32))
+```
+
+### `plot-grad-cam`
+
+**Purpose:** Optional HWC image scaled to [0,1], same spatial dimensions.
+
+```hy
+(require lispyn.macros [plot-grad-cam])
+(plot-grad-cam heat :save "cam.png")
+```
+
+### `plot-attention`
+
+**Purpose:** Pass one two-dimensional matrix; attention is not necessarily explanation.
+
+```hy
+(require lispyn.macros [plot-attention])
+(plot-attention [[0.8 0.2] [0.4 0.6]])
+```
+
+### `plot-activations`
+
+**Purpose:** Pass a C x H x W tensor without batch dimension, bounded channel count.
+
+```hy
+(require lispyn.macros [plot-activations])
+(plot-activations (get activation-batch 0) :max-channels 8)
+```
+
+### `plot-feature-importance`
+
+**Purpose:** Accepts precomputed N x F attribution values, including SHAP or Captum output; no SHAP/Captum fitting.
+
+```hy
+(require lispyn.macros [plot-feature-importance])
+(plot-feature-importance [[0.2 -0.5] [0.1 0.4]] :names ["age" "height"])
 ```
 
 ## Other useful Lispyn commands (not macros)

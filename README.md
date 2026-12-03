@@ -77,7 +77,7 @@
 | **Plots and reports** | `curve`, `defcurve`, `confusion-matrix`, `report-run`, `metric-table` — [curve designs](examples/curve_designs.hy) |
 | **Inspect and extend the language** | `deftrain-step`, `defeval-step`, `defpredict-step`, `collect-batches`, `defmodel`, `defplot` — [macro authoring](MACRO_AUTHORING.md) |
 
-All **106 supported macros** have [Hy examples in the reference](supported_macros/README.md). The [executed quickstart notebook](example_generated_notebooks/quickstart_executed.ipynb) shows real PyTorch results.
+All **123 supported macros** have [Hy examples in the reference](supported_macros/README.md). The [executed quickstart notebook](example_generated_notebooks/quickstart_executed.ipynb) shows real PyTorch results.
 
 
 ## For humans and AI agents
@@ -139,7 +139,7 @@ Explore expansion with `hy2py examples/showcase.hy`. Use `lispyn new study.hy` t
 
 ## Where Lispyn fits
 
-Lispyn is a pre-1.0 project: macro interfaces may evolve. [Developer tools](DEVELOPER_TOOLS.md) · [Neural experiments](NEURAL_EXPERIMENTS.md). Use macros for reusable experiment scaffolding; use plain Python when macros don't help. Generated Python still depends on your original libraries and data.
+Lispyn is a pre-1.0 project: macro interfaces may evolve. [Developer tools](DEVELOPER_TOOLS.md) · [Neural experiments](NEURAL_EXPERIMENTS.md) · [Scientific AI](SCIENTIFIC_AI.md). Use macros when useful; keep ordinary Python when simpler. Generated Python still depends on your original libraries and data.
 
 **Security and limits:** Hy macros execute Python at compile time. Compile only trusted `.hy` sources, including during `build`; it is not sandboxed. Notebook `pip-install` runs only when executed, and package installation requires trusted dependencies. No macro guarantees determinism, absence of leakage, or improved model accuracy.
 
