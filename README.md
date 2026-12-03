@@ -139,7 +139,7 @@ Explore expansion with `hy2py examples/showcase.hy`. Use `lispyn new study.hy` t
 
 ## Where Lispyn fits
 
-Lispyn is **alpha software**: macro interfaces may evolve. Choose it if source transformations, reusable experiment scaffolding and auditable Python notebooks are valuable to you; stick with plain Python when macros don't help. Generated Python still depends on your original libraries and data.
+Lispyn 0.42.0 is the first non-prerelease distribution. As a pre-1.0 project, macro interfaces may still evolve. Choose it if source transformations, reusable experiment scaffolding and auditable Python notebooks are valuable to you; stick with plain Python when macros don't help. Generated Python still depends on your original libraries and data.
 
 **Security and limits:** Hy macros execute Python at compile time. Compile only trusted `.hy` sources, including during `build`; it is not sandboxed. Notebook `pip-install` runs only when executed, and package installation requires trusted dependencies. No macro guarantees determinism, absence of leakage, or improved model accuracy.
 

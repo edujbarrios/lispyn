@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.42.0 — 2026-12-03 — First final release
+
+- Promote 0.42.0a1 to a final distribution without changing the macro or runtime API.
+- Synchronize package and citation versions; retain the documented pre-1.0 compatibility and security limitations.
+- Publish final versions as regular GitHub releases and preserve prerelease handling for future alpha, beta and release candidates.
+
 ## 0.42.0a1 — 2026-11-23 — Human- and agent-friendly evaluation macros
 
 - Add five compile-time Hy macros: `defeval-step` and `defpredict-step`

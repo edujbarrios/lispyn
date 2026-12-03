@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "lispyn"
-version = "0.42.0a1"
+version = "0.42.0"
 description = "Build reusable Hy macros for native Python AI experiments and Jupyter notebooks."
 readme = "README.md"
 requires-python = ">=3.10"
@@ -13,7 +13,6 @@ license-files = ["LICENSE", "NOTICE"]
 authors = [{name = "Eduardo J. Barrios"}]
 keywords = ["lisp", "hy", "jupyter", "pytorch", "notebooks", "machine-learning", "artificial-intelligence"]
 classifiers = [
-  "Development Status :: 3 - Alpha",
   "Intended Audience :: Science/Research",
   "Intended Audience :: Developers",
   "Programming Language :: Python :: 3",

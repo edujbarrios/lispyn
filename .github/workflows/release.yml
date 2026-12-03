@@ -144,7 +144,7 @@ jobs:
           )"
           git tag -a "v$version" -m "Lispyn $version"
           git push origin "v$version"
-      - name: Publish a GitHub prerelease after PyPI succeeds
+      - name: Publish a GitHub release after PyPI succeeds
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
@@ -154,5 +154,11 @@ jobs:
           print(tomllib.loads(pathlib.Path("pyproject.toml").read_text())["project"]["version"])
           PY
           )"
-          gh release create "v$version" --verify-tag --prerelease \
+          release_flags=()
+          if [[ "$version" =~ (a|b|rc)[0-9]+$ ]]; then
+            release_flags+=(--prerelease)
+          else
+            release_flags+=(--latest)
+          fi
+          gh release create "v$version" --verify-tag "${release_flags[@]}" \
             --title "Lispyn v$version" --generate-notes
