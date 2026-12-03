@@ -1,6 +1,6 @@
 # Supported Lispyn macros
 
-**The complete Hy/Lisp macro reference — 91 macros, with usage examples.**
+**The complete Hy/Lisp macro reference — 106 macros, with usage examples.**
 
 Lispyn's API is **Hy macros**. They compose ordinary Python, pandas, PyTorch, Matplotlib and Jupyter; they do not replace those libraries. This file is the **single source of truth for supported macros**, grouped by AI notebook task (including research and production prototyping). The implementations live in [`src/lispyn/macros.hy`](../src/lispyn/macros.hy).
 
@@ -1304,6 +1304,158 @@ Returns a Matplotlib `Figure` and optionally saves `.png` or `.svg`. Supports th
 (setv result (with-profiler [prof [torch.profiler.ProfilerActivity.CPU]]
   (torch.ones 8)))
 (print (.table (.key_averages result)))
+```
+
+## Neural architectures and experiment composition
+
+### `defmlp`
+
+**Purpose:** Fresh Sequential model, final linear layer without activation.
+
+```hy
+(require lispyn.macros [defmlp])
+(defmlp classifier :input 4 :hidden [8] :output 2)
+(setv model (classifier))
+```
+
+### `defcnn`
+
+**Purpose:** Same-padded convolutions, global average pooling and final classifier.
+
+```hy
+(require lispyn.macros [defcnn])
+(defcnn image-model :in-channels 1 :channels [4 8] :classes 3)
+(setv cnn (image-model))
+```
+
+### `defresidual`
+
+**Purpose:** Explicit branch and optional projection, matching shapes required.
+
+```hy
+(require lispyn.macros [defresidual])
+(defresidual block (torch.nn.Linear 4 4))
+(setv residual (block))
+```
+
+### `defattention`
+
+**Purpose:** Native MultiheadAttention, batch-first by default; caller owns masks.
+
+```hy
+(require lispyn.macros [defattention])
+(defattention attention 8 2)
+(setv attn (attention))
+```
+
+### `deftransformer`
+
+**Purpose:** Native TransformerEncoder; position information, masks and task heads are caller-owned.
+
+```hy
+(require lispyn.macros [deftransformer])
+(deftransformer encoder 8 2 :layers 2 :dim-feedforward 16)
+(setv transformer (encoder))
+```
+
+### `defscheduler`
+
+**Purpose:** The vector declares arguments; constructor arguments are explicit.
+
+```hy
+(require lispyn.macros [defscheduler])
+(defscheduler schedule [optimizer] torch.optim.lr_scheduler.StepLR optimizer :step-size 2)
+```
+
+### `defloss`
+
+**Purpose:** Plain Python function; body controls reduction and gradients.
+
+```hy
+(require lispyn.macros [defloss])
+(defloss squared-error [pred target]
+  (.mean (** (- pred target) 2)))
+```
+
+### `defmetric`
+
+**Purpose:** Plain Python function; no automatic reduction or gradient mode.
+
+```hy
+(require lispyn.macros [defmetric])
+(defmetric mean-score [values] (.mean values))
+```
+
+### `defexperiment`
+
+**Purpose:** Seeds global Python, NumPy and torch RNGs, binds device, returns body result; does not restore RNG state.
+
+```hy
+(require lispyn.macros [defexperiment])
+(defexperiment study [seed] [device "cpu"] seed
+  (torch.rand 2 :device device))
+(setv values (study 42))
+```
+
+### `defpipeline`
+
+**Purpose:** Unique named callable stages; each consumes previous output. No automatic caching or parallelism.
+
+```hy
+(require lispyn.macros [defpipeline])
+(defpipeline transform values
+  ["double" (fn [x] (* x 2))]
+  ["increment" (fn [x] (+ x 1))])
+(setv result (transform 3))
+```
+
+### `with-mixed-precision`
+
+**Purpose:** Backward and optimizer operations stay outside; configure GradScaler explicitly.
+
+```hy
+(require lispyn.macros [with-mixed-precision])
+(with-mixed-precision "cpu" torch.bfloat16
+  (model inputs))
+```
+
+### `with-hooks`
+
+**Purpose:** Cleanup on exceptions; callbacks are ordinary native forward hooks.
+
+```hy
+(require lispyn.macros [with-hooks])
+(with-hooks [[model (fn [m i o] (print o.shape) None)]]
+  (model inputs))
+```
+
+### `capture-activations`
+
+**Purpose:** Eight calls per layer and 100000 tensor elements total by default; rejects non-tensor outputs and budget overruns.
+
+```hy
+(require lispyn.macros [capture-activations])
+(setv activations
+  (capture-activations [captured [["first" (get model 0)]]]
+    (model inputs)))
+```
+
+### `save-training-state`
+
+**Purpose:** Atomic versioned checkpoint; optional CUDA RNG capture, JSON-compatible history.
+
+```hy
+(require lispyn.macros [save-training-state])
+(save-training-state model optimizer "state.pt" :epoch 3 :scheduler scheduler :history history)
+```
+
+### `resume-training`
+
+**Purpose:** Trusted weights_only checkpoint. Reconstruct matching objects and restart the data loop; sampler, worker and arbitrary generator state are not included.
+
+```hy
+(require lispyn.macros [resume-training])
+(setv progress (resume-training model optimizer "state.pt" :scheduler scheduler))
 ```
 
 ## Other useful Lispyn commands (not macros)

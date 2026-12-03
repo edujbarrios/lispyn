@@ -122,7 +122,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
-          python -m pytest -q tests/test_developer_tools.py::test_device_and_profiler_cpu
+          python -m pytest -q tests/test_developer_tools.py::test_device_and_profiler_cpu tests/test_neural_composition.py
 
   publish:
     name: Publish to PyPI (Trusted Publishing)

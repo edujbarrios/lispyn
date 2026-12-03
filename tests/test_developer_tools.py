@@ -23,7 +23,7 @@ def test_schema_matches_all_macros(capsys):
     expected = set(re.findall(r"(?m)^\(defmacro\s+([a-z][\w-]*)\b", text))
     actual = macro_schema()["macros"]
     assert {m["name"] for m in actual} == expected
-    assert len(actual) == len(expected) >= 91
+    assert len(actual) == len(expected) >= 106
     assert main(["schema", "--macro", "defmodel"]) == 0
     assert json.loads(capsys.readouterr().out)["macros"][0]["name"] == "defmodel"
     with pytest.raises(LispynError):

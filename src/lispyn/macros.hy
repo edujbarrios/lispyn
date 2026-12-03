@@ -794,3 +794,107 @@
     (with [~profiler-symbol]
       ~@body)
     ~profiler-symbol))
+
+(defmacro defmlp [name #* options]
+  "Define a fresh native MLP factory."
+  (setv helper (hy.gensym "lispyn_defmlp"))
+  `(defn ~name [] (import lispyn.architectures [make-mlp :as ~helper]) (~helper ~@options)))
+
+(defmacro defcnn [name #* options]
+  "Define a native 2D convolutional classifier factory."
+  (setv helper (hy.gensym "lispyn_defcnn"))
+  `(defn ~name [] (import lispyn.architectures [make-cnn :as ~helper]) (~helper ~@options)))
+
+(defmacro defresidual [name #* options]
+  "Define a residual block factory."
+  (setv helper (hy.gensym "lispyn_defresidual"))
+  `(defn ~name [] (import lispyn.architectures [Residual :as ~helper]) (~helper ~@options)))
+
+(defmacro defattention [name #* options]
+  "Define native multi-head attention factory."
+  (setv helper (hy.gensym "lispyn_defattention"))
+  `(defn ~name [] (import lispyn.architectures [make-attention :as ~helper]) (~helper ~@options)))
+
+(defmacro deftransformer [name #* options]
+  "Define native Transformer encoder factory."
+  (setv helper (hy.gensym "lispyn_deftransformer"))
+  `(defn ~name [] (import lispyn.architectures [make-transformer :as ~helper]) (~helper ~@options)))
+
+(defmacro defscheduler [name parameters constructor #* options]
+  "Define a native scheduler factory."
+  `(defn ~name ~parameters (~constructor ~@options)))
+
+(defmacro defloss [name parameters #* body]
+  "Define a reusable native loss function."
+  `(defn ~name ~parameters ~@body))
+
+(defmacro defmetric [name parameters #* body]
+  "Define a reusable native metric."
+  `(defn ~name ~parameters ~@body))
+
+(defmacro defexperiment [name parameters bindings seed #* body]
+  "Define an experiment function with seed and device."
+  (if (or (not (isinstance bindings hy.models.List))
+          (!= (len bindings) 2)
+          (not (isinstance (get bindings 0) hy.models.Symbol))
+          (= (len body) 0))
+    (raise (ValueError "defexperiment expects [device requested] and a body"))
+    None)
+  (setv seed-fn (hy.gensym "lispyn_seed"))
+  (setv resolve-fn (hy.gensym "lispyn_device"))
+  `(defn ~name ~parameters
+    (import lispyn.reproducibility [seed-all :as ~seed-fn])
+    (import lispyn.devices [resolve-device :as ~resolve-fn])
+    (setv ~(get bindings 0) (~resolve-fn ~(get bindings 1)))
+    (~seed-fn ~seed)
+    ~@body))
+
+(defmacro defpipeline [name input #* stages]
+  "Define a sequential pipeline with named intermediate results."
+  (if (or (not (isinstance input hy.models.Symbol)) (= (len stages) 0))
+    (raise (ValueError "defpipeline expects an input symbol and named stages"))
+    None)
+  (setv helper (hy.gensym "lispyn_pipeline"))
+  `(defn ~name [~input]
+    (import lispyn.experiment_tools [run-pipeline :as ~helper])
+    (~helper ~input [~@stages])))
+
+(defmacro with-mixed-precision [device dtype #* body]
+  "Scope native autocast for forward computations."
+  (setv helper (hy.gensym "lispyn_precision"))
+  `(do
+    (import lispyn.experiment_tools [mixed-precision :as ~helper])
+    (with [(~helper ~device ~dtype)] ~@body)))
+
+(defmacro with-hooks [hooks #* body]
+  "Register and remove native forward hooks."
+  (setv helper (hy.gensym "lispyn_hooks"))
+  `(do
+    (import lispyn.experiment_tools [forward-hooks :as ~helper])
+    (with [(~helper ~hooks)] ~@body)))
+
+(defmacro capture-activations [bindings #* body]
+  "Capture bounded detached CPU tensor outputs."
+  (if (or (not (isinstance bindings hy.models.List))
+          (!= (len bindings) 2)
+          (not (isinstance (get bindings 0) hy.models.Symbol))
+          (= (len body) 0))
+    (raise (ValueError "capture-activations expects [captures layers] and a body"))
+    None)
+  (setv helper (hy.gensym "lispyn_capture"))
+  (setv result (get bindings 0))
+  `(do
+    (import lispyn.experiment_tools [activation-capture :as ~helper])
+    (with [~result (~helper ~(get bindings 1))]
+      ~@body)
+    ~result))
+
+(defmacro save-training-state [model optimizer path #* options]
+  "Save epoch-boundary model optimizer scheduler scaler and RNG state."
+  (setv helper (hy.gensym "lispyn_save_training_state"))
+  `(do (import lispyn.training_state [save-training-state :as ~helper]) (~helper ~model ~optimizer ~path ~@options)))
+
+(defmacro resume-training [model optimizer path #* options]
+  "Restore compatible epoch-boundary state."
+  (setv helper (hy.gensym "lispyn_resume_training"))
+  `(do (import lispyn.training_state [resume-training :as ~helper]) (~helper ~model ~optimizer ~path ~@options)))

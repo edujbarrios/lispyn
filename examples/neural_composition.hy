@@ -1,0 +1,37 @@
+; Native CPU experiment; no external data, downloads or pretrained models.
+(require lispyn.macros [defmlp defcnn defresidual defattention deftransformer defexperiment defpipeline defloss defmetric defscheduler with-mixed-precision with-hooks capture-activations save-training-state resume-training])
+(import torch)
+(defmlp classifier :input 4 :hidden [8] :output 2)
+(defcnn image-model :in-channels 1 :channels [4 8] :classes 3)
+(defresidual residual (torch.nn.Linear 4 4))
+(defattention attention 8 2)
+(deftransformer encoder 8 2 :layers 1 :dim-feedforward 16 :dropout 0.0)
+(defloss squared-error [pred target] (.mean (** (- pred target) 2)))
+(defmetric mean-score [values] (.mean values))
+(defscheduler schedule [optimizer] torch.optim.lr_scheduler.StepLR optimizer :step-size 1 :gamma 0.9)
+(defpipeline preprocess values
+  ["double" (fn [x] (* x 2))]
+  ["increment" (fn [x] (+ x 1))])
+(defexperiment study [seed] [device "cpu"] seed
+  (setv model (.to (classifier) device))
+  (setv x (torch.ones [3 4] :device device))
+  (setv optimizer (torch.optim.SGD (.parameters model) :lr 0.01))
+  (setv scheduler (schedule optimizer))
+  (.zero_grad optimizer)
+  (setv loss (squared-error (model x) (torch.zeros [3 2])))
+  (.backward loss)
+  (.step optimizer)
+  (.step scheduler)
+  (setv captured
+    (capture-activations [activations [["first" (get model 0)]]]
+      (model x)))
+  (assert (= (list (.size (get (get captured "first") 0))) [3 8]))
+  (float (.item loss)))
+(assert (= (get (preprocess 3) "result") 7))
+(assert (= (list (.size ((image-model) (torch.ones [2 1 8 8])))) [2 3]))
+(assert (= (list (.size ((residual) (torch.ones [2 4])))) [2 4]))
+(setv sequence (torch.ones [2 3 8]))
+(setv [attended weights] ((attention) sequence sequence sequence))
+(assert (= (list (.size attended)) [2 3 8]))
+(assert (= (list (.size ((encoder) sequence))) [2 3 8]))
+(print "Native neural composition passed:" (study 42))

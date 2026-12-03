@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.44.0 — 2026-12-03 — Native neural architecture and experiment composition
+
+- Add 15 public Hy macros for experiment and pipeline functions, MLP/CNN/residual/attention/Transformer factories, losses, metrics, schedulers, device-aware mixed precision, forward hooks, activation capture and versioned training-state checkpoints.
+- Keep PyTorch optional and native; retain explicit training control and existing checkpoint APIs.
+- Add a CPU example, notebook compilation, architecture shape and gradient tests, checkpoint continuation and hook cleanup tests.
+- Require the new CPU tests to pass before uploading to PyPI; document state restoration and reproducibility limits.
+
+
 ## 0.43.0 — 2026-12-03 — Developer tools and device-aware composition
 
 - Derive the CLI version from the package instead of hard-coding it.

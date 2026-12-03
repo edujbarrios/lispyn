@@ -40,6 +40,7 @@ EXAMPLE_SOURCES = (
     "plot_experiment.hy",
     "text_lora.hy",
     "audio_features.hy",
+    "neural_composition.hy",
 )
 
 
