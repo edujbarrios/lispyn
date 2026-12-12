@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.46.0 — 2026-12-12 — Declarative networks and research capsules
+
+- Add `defnetwork` for native shape-validated PyTorch networks, residual blocks and DOT diagrams.
+- Add opt-in schema-2 capsules with packaging environment, explicit lockfile, dataset hashes, commit ID, bounded opaque checkpoint and RO-Crate metadata.
+- Add `reproduce` for verified non-executing restoration; retain schema-1 compatibility.
+- Add CPU, notebook compilation and archive integrity regression tests; improve README and documentation.
+
+
 ## 0.45.0 — 2026-12-03 — Scientific & Explainable AI
 
 - Add 17 Hy macros covering tie-aware ROC/AUC and precision-recall/AP, calibration/Brier/ECE, seeded percentile bootstrap confidence intervals, paired mean differences, and pointwise learning-curve intervals.

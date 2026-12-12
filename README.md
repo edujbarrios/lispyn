@@ -6,7 +6,7 @@
 
 ## Why use Lispyn for AI notebooks?
 
-**Look at what you can write.** This is real Hy syntax from the [runnable CPU showcase](examples/showcase.hy), not pseudocode. The macros generate native Python functions and Matplotlib calls.
+Real Hy syntax from the [runnable CPU showcase](examples/showcase.hy).
 
 ### 1. Declare a dependency cell in your notebook
 
@@ -64,7 +64,7 @@
 
 *Real output from the [executed PyTorch quickstart](example_generated_notebooks/quickstart_executed.ipynb), not a mockup.*
 
-**Try the complete example:** `lispyn run examples/showcase.hy`, or use `build` and `execute` to create a shareable notebook. The example trains on four synthetic CPU samples, prints losses, and saves two real PNG figures. It does not claim meaningful predictive performance.
+**Try the complete example:** `lispyn run examples/showcase.hy`, or use `build` and `execute` to create a shareable notebook. The four-sample synthetic experiment demonstrates mechanics, not predictive performance.
 
 ## What else can Lispyn do?
 
@@ -77,24 +77,14 @@
 | **Plots and reports** | `curve`, `defcurve`, `confusion-matrix`, `report-run`, `metric-table` — [curve designs](examples/curve_designs.hy) |
 | **Inspect and extend the language** | `deftrain-step`, `defeval-step`, `defpredict-step`, `collect-batches`, `defmodel`, `defplot` — [macro authoring](MACRO_AUTHORING.md) |
 
-All **123 supported macros** have [Hy examples in the reference](supported_macros/README.md). The [executed quickstart notebook](example_generated_notebooks/quickstart_executed.ipynb) shows real PyTorch results.
+All **124 supported macros** have [Hy examples in the reference](supported_macros/README.md). The [executed quickstart notebook](example_generated_notebooks/quickstart_executed.ipynb) shows real PyTorch results.
 
 
 ## For humans and AI agents
 
-**Human researchers and developers** can author, inspect and debug experiments
-as normal Python/PyTorch code with Hy macros for reusable structure.
-**AI coding agents** can generate the same small, reviewable `.hy` programs
-instead of inventing opaque training machinery. Humans and agents use the
-same documented API, notebooks and tests.
+**Human researchers and developers** author and debug native Python/PyTorch through Hy. **AI coding agents** use the same documented macros, notebooks and tests.
 
-Start from `examples/hello.hy`, `examples/showcase.hy`, or
-the [new macro-composition example](examples/macro_composition.hy). Import
-the exact macros used with `require` in each independent notebook code
-cell; check expansions with `hy2py`, compile with `lispyn build` and run
-`pytest`. The new `defeval-step`, `defpredict-step`, `collect-batches`,
-`with-torch-seed` and `with-clean-gradients` forms cover common native
-PyTorch patterns. See [agent working guidance](AGENTS.md).
+Start with [macro composition](examples/macro_composition.hy) and [agent guidance](AGENTS.md). Use `hy2py`, `lispyn build` and `pytest` to inspect and test. Forms include `defeval-step`, `defpredict-step`, `collect-batches`, `with-torch-seed` and `with-clean-gradients`.
 
 Treat generated AI code as **untrusted until reviewed**: Hy macro expansion
 can execute Python at compile time. Never run unknown sources or install
@@ -137,9 +127,30 @@ Each notebook code cell compiles independently; repeat `require` in any new cell
 
 Explore expansion with `hy2py examples/showcase.hy`. Use `lispyn new study.hy` to scaffold a notebook or `lispyn gallery` for a set of compiled examples.
 
-## Where Lispyn fits
+## Declarative networks and reproducible research
 
-Lispyn is a pre-1.0 project: macro interfaces may evolve. [Developer tools](DEVELOPER_TOOLS.md) · [Neural experiments](NEURAL_EXPERIMENTS.md) · [Scientific AI](SCIENTIFIC_AI.md). Use macros when useful; keep ordinary Python when simpler. Generated Python still depends on your original libraries and data.
+```hy
+(require lispyn.macros [defnetwork])
+(defnetwork classifier [3 32 32]
+  (conv2d 16 :padding 1)
+  (relu)
+  (global-average-pool)
+  (linear 10))
+(setv model (classifier))
+```
+
+Native PyTorch, validated dimensions and Graphviz DOT. [Network example](examples/declarative_network.hy).
+
+```bash
+lispyn execute examples/hello.hy -o hello-executed.ipynb
+lispyn capsule examples/hello.hy hello-executed.ipynb -o study.zip --reproducible
+lispyn verify-capsule study.zip
+lispyn reproduce study.zip -o restored
+```
+
+Optional lockfile, dataset hashes, commit ID and checkpoint; RO-Crate metadata. Restoration never executes code. [Details](REPRODUCIBILITY.md).
+
+Pre-1.0 API. [Developer tools](DEVELOPER_TOOLS.md) · [Scientific AI](SCIENTIFIC_AI.md).
 
 **Security and limits:** Hy macros execute Python at compile time. Compile only trusted `.hy` sources, including during `build`; it is not sandboxed. Notebook `pip-install` runs only when executed, and package installation requires trusted dependencies. No macro guarantees determinism, absence of leakage, or improved model accuracy.
 

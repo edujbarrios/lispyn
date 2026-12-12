@@ -42,6 +42,7 @@ EXAMPLE_SOURCES = (
     "audio_features.hy",
     "neural_composition.hy",
     "scientific_ai.hy",
+    "declarative_network.hy",
 )
 
 

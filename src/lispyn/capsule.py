@@ -5,6 +5,7 @@ a *completed* standard Jupyter notebook, and optionally aggregate saved-run
 JSON. We never execute code, pickle objects, or collect model checkpoints,
 datasets, environment variables or local absolute paths automatically.
 
+Extended capsules can include explicitly supplied lockfiles, dataset hashes and opaque checkpoints.
 A SHA-256 manifest detects accidental corruption/changes. It is NOT a digital
 signature or authentication of the author. Inspect notebooks before sharing:
 their cells and saved output can contain sensitive data.
@@ -14,6 +15,7 @@ from __future__ import annotations
 
 from hashlib import sha256
 import json
+import platform
 from pathlib import Path
 import re
 import stat
@@ -40,6 +42,13 @@ _MAX_MANIFEST = 64 * 1024
 _LIMITS = {_SOURCE: _MAX_SOURCE, _NOTEBOOK: _MAX_NOTEBOOK,
            "run/history.json": _MAX_JSON, "run/manifest.json": _MAX_JSON,
            _MANIFEST: _MAX_MANIFEST}
+_PROVENANCE = "reproducibility/provenance.json"
+_LOCK = "reproducibility/requirements.lock"
+_CHECKPOINT = "reproducibility/checkpoint.bin"
+_CRATE = "ro-crate-metadata.json"
+_EXTENDED = {_PROVENANCE: _MAX_JSON, _LOCK: _MAX_JSON, _CHECKPOINT: 64 * 1024 * 1024, _CRATE: _MAX_JSON}
+_LIMITS.update(_EXTENDED)
+_ALLOWED.update(_EXTENDED)
 
 
 def _read_regular(path, label, size_limit):
@@ -117,7 +126,8 @@ def _zip_info(name):
     return item
 
 
-def create_capsule(source, notebook, output, *, run=None):
+def create_capsule(source, notebook, output, *, run=None, reproducible=False,
+                   lockfile=None, datasets=None, git_commit=None, checkpoint=None):
     """Create a portable ZIP without executing/recompiling a Hy experiment.
 
     Strict source-hash and executed-notebook checks prevent accidentally
@@ -158,7 +168,57 @@ def create_capsule(source, notebook, output, *, run=None):
             manifest = _json_document(files["run/manifest.json"], "run manifest")
             if manifest.get("status") != "completed":
                 raise LispynError("Only completed run manifests can be included")
+    if reproducible or lockfile is not None or datasets or git_commit or checkpoint is not None:
+        from .reproducibility import environment_info
+        if git_commit is not None and not re.fullmatch(r"[a-fA-F0-9]{40}|[a-fA-F0-9]{64}", git_commit):
+            raise LispynError("Git commit must be a full hexadecimal object ID")
+        records = []
+        seen = set()
+        for label, path in datasets or ():
+            if not isinstance(label, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,127}", label) or label in seen:
+                raise LispynError("Dataset identifiers must be unique simple names")
+            seen.add(label)
+            path = Path(path).expanduser()
+            if path.is_symlink() or not path.is_file():
+                raise LispynError("Dataset must be a regular non-symlink file")
+            digest, size = sha256(), 0
+            with path.open("rb") as stream:
+                for block in iter(lambda: stream.read(1024 * 1024), b""):
+                    size += len(block)
+                    digest.update(block)
+            records.append({"id": label, "bytes": size, "sha256": digest.hexdigest()})
+        if lockfile is not None:
+            files[_LOCK] = _read_regular(lockfile, "dependency lockfile", _MAX_JSON)
+        if checkpoint is not None:
+            files[_CHECKPOINT] = _read_regular(checkpoint, "checkpoint", _EXTENDED[_CHECKPOINT])
+        provenance = {
+            "schema_version": 1,
+            "capture_stage": "capsule creation (not necessarily training)",
+            "environment": environment_info(),
+            "hardware": {"architecture": platform.machine()},
+            "git_commit": git_commit,
+            "datasets": sorted(records, key=lambda row: row["id"]),
+            "lockfile": _LOCK if lockfile is not None else None,
+            "checkpoint": _CHECKPOINT if checkpoint is not None else None,
+        }
+        files[_PROVENANCE] = (json.dumps(provenance, sort_keys=True, indent=2) + "\n").encode()
+        files[_CRATE] = (json.dumps({
+            "@context": "https://w3id.org/ro/crate/1.1/context",
+            "@graph": [
+                {"@id": _CRATE, "@type": "CreativeWork", "about": {"@id": "./"},
+                 "conformsTo": {"@id": "https://w3id.org/ro/crate/1.1"}},
+                {"@id": "./", "@type": "Dataset", "name": "Lispyn experiment capsule",
+                 "description": "Hy source, executed notebook and explicit reproducibility evidence",
+                 "hasPart": [{"@id": name} for name in sorted([*files, _MANIFEST])]},
+                *[{"@id": name, "@type": "File"} for name in sorted([*files, _MANIFEST])],
+            ],
+        }, sort_keys=True, indent=2) + "\n").encode()
     capsule_manifest = _manifest(files, source.name, cells)
+    if _PROVENANCE in files:
+        capsule_manifest["schema_version"] = 2
+    for name, raw in files.items():
+        if len(raw) > _LIMITS[name]:
+            raise LispynError(f"Capsule member exceeds size limit: {name}")
     files[_MANIFEST] = (
         json.dumps(capsule_manifest, sort_keys=True, indent=2, allow_nan=False)
         + "\n"
@@ -187,7 +247,7 @@ def create_capsule(source, notebook, output, *, run=None):
     return output
 
 
-def verify_capsule(path):
+def _verify_capsule(path, *, include_files=False):
     """Validate ZIP contents and hashes without extracting or executing code.
 
     Verifies file integrity and Hy source/notebook matching, not authorship or
@@ -220,8 +280,18 @@ def verify_capsule(path):
         raise LispynError(f"Invalid or corrupt capsule: {exc}") from exc
 
     manifest = _json_document(files[_MANIFEST], "capsule manifest")
-    if manifest.get("schema_version") != _SCHEMA or manifest.get("generator") != "lispyn":
+    schema = manifest.get("schema_version")
+    if schema not in (1, 2) or manifest.get("generator") != "lispyn":
         raise LispynError("Unsupported capsule manifest schema or generator")
+    extended = set(files) & set(_EXTENDED)
+    if (schema == 1 and extended) or (schema == 2 and not {_PROVENANCE, _CRATE} <= extended):
+        raise LispynError("Capsule schema does not match reproducibility members")
+    if schema == 2:
+        provenance = _json_document(files[_PROVENANCE], "provenance")
+        _json_document(files[_CRATE], "RO-Crate")
+        for field, member in (("lockfile", _LOCK), ("checkpoint", _CHECKPOINT)):
+            if provenance.get(field) != (member if member in files else None):
+                raise LispynError("Capsule provenance references do not match members")
     entries = manifest.get("files")
     if not isinstance(entries, list) or len(entries) != len(files) - 1:
         raise LispynError("Capsule manifest file listing does not match the ZIP")
@@ -235,7 +305,7 @@ def verify_capsule(path):
             raise LispynError(f"Capsule integrity mismatch: {entry['path']}")
     source_name = manifest.get("hy_source_name")
     if (not isinstance(source_name, str) or
-            source_name != Path(source_name).name or
+            source_name != Path(source_name).name or "/" in source_name or "\\" in source_name or
             not source_name.endswith(".hy")):
         raise LispynError("Invalid source filename in capsule manifest")
     if manifest.get("source_sha256") != _digest(files[_SOURCE]):
@@ -249,7 +319,7 @@ def verify_capsule(path):
         data = _json_document(files["run/manifest.json"], "run manifest")
         if data.get("status") != "completed":
             raise LispynError("Capsule includes an incomplete run manifest")
-    return {
+    report = {
         "valid": True,
         "notebook": _NOTEBOOK,
         "hy_source_name": source_name,
@@ -259,3 +329,27 @@ def verify_capsule(path):
         "files_verified": len(entries),
         "integrity": "SHA-256 matched (not an author signature)",
     }
+
+    if schema == 2:
+        report["reproducibility"] = provenance
+    return (report, files) if include_files else report
+
+
+def verify_capsule(path):
+    """Verify both capsule schemas without extraction or execution."""
+    return _verify_capsule(path)
+
+
+def reproduce_capsule(path, output):
+    """Verify and restore exact allowlisted files, never install or execute."""
+    report, files = _verify_capsule(path, include_files=True)
+    target = Path(output).expanduser()
+    if target.exists() or target.is_symlink():
+        raise LispynError("Reproduction output must be a new directory")
+    target.mkdir(parents=True, exist_ok=False)
+    for name, content in sorted(files.items()):
+        destination = target / name
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        with destination.open("xb") as stream:
+            stream.write(content)
+    return report

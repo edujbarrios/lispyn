@@ -1,6 +1,6 @@
 # Supported Lispyn macros
 
-**The complete Hy/Lisp macro reference — 123 macros, with usage examples.**
+**The complete Hy/Lisp macro reference — 124 macros, with usage examples.**
 
 Lispyn's API is **Hy macros**. They compose ordinary Python, pandas, PyTorch, Matplotlib and Jupyter; they do not replace those libraries. This file is the **single source of truth for supported macros**, grouped by AI notebook task (including research and production prototyping). The implementations live in [`src/lispyn/macros.hy`](../src/lispyn/macros.hy).
 
@@ -1612,6 +1612,27 @@ Returns a Matplotlib `Figure` and optionally saves `.png` or `.svg`. Supports th
 (require lispyn.macros [plot-feature-importance])
 (plot-feature-importance [[0.2 -0.5] [0.1 0.4]] :names ["age" "height"])
 ```
+
+## Declarative neural networks
+
+### `defnetwork`
+
+**Purpose:** Define a fresh native PyTorch Sequential factory with input shape inference, residual validation and Graphviz DOT output.
+
+```hy
+(require lispyn.macros [defnetwork])
+(defnetwork classifier [3 32 32]
+  (conv2d 16 :kernel 3 :padding 1)
+  (relu)
+  (residual (conv2d 16 :kernel 3 :padding 1) (relu))
+  (global-average-pool)
+  (linear 10))
+(setv model (classifier))
+(print model.network-shapes)
+(print model.network-dot)
+```
+
+Input excludes batch axis. Supported literal layers: conv2d, max-pool, batch-norm, relu, gelu, identity, dropout, flatten, global-average-pool, linear and additive residual (matching shapes only). PyTorch is optional and required at factory invocation. See [runnable example](../examples/declarative_network.hy).
 
 ## Other useful Lispyn commands (not macros)
 

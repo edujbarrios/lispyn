@@ -97,6 +97,14 @@ def parser() -> argparse.ArgumentParser:
     capsule.add_argument("notebook", type=Path, help="Fully executed Jupyter .ipynb")
     capsule.add_argument("-o", "--output", required=True, type=Path, help="New .zip output")
     capsule.add_argument("--run", type=Path, help="Optional completed run directory (JSON metrics only)")
+    capsule.add_argument("--reproducible", action="store_true", help="Record packaging environment and RO-Crate metadata")
+    capsule.add_argument("--lockfile", type=Path, help="Explicit reviewed dependency lockfile")
+    capsule.add_argument("--dataset", action="append", default=[], metavar="ID=PATH", help="Hash dataset file without archiving it")
+    capsule.add_argument("--git-commit", help="Full source commit ID, supplied by author")
+    capsule.add_argument("--checkpoint", type=Path, help="Explicit opaque checkpoint, max 64 MiB")
+    reproduce = sub.add_parser("reproduce", help="Verify and restore a capsule; never execute automatically")
+    reproduce.add_argument("archive", type=Path)
+    reproduce.add_argument("-o", "--output", required=True, type=Path)
     verify = sub.add_parser(
         "verify-capsule", help="Verify an experiment ZIP offline without extraction or execution"
     )
@@ -236,11 +244,24 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         if args.command == "capsule":
             from .capsule import create_capsule
+            datasets = []
+            for item in args.dataset:
+                if "=" not in item:
+                    raise LispynError("--dataset must use ID=PATH")
+                datasets.append(item.split("=", 1))
             output = create_capsule(
                 args.source, args.notebook, args.output, run=args.run,
+                reproducible=args.reproducible, lockfile=args.lockfile,
+                datasets=datasets, git_commit=args.git_commit, checkpoint=args.checkpoint,
             )
             print(f"Created verified-source experiment capsule: {output}")
             print("Review notebook cells and outputs for sensitive data before sharing.")
+            return 0
+        if args.command == "reproduce":
+            from .capsule import reproduce_capsule
+            reproduce_capsule(args.archive, args.output)
+            print(f"Verified capsule restored to {args.output}")
+            print("Review source, notebook, dependencies and checkpoint before running.")
             return 0
         if args.command == "verify-capsule":
             from .capsule import verify_capsule

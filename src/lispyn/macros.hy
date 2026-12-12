@@ -1017,3 +1017,24 @@
   `(do
     (import lispyn.scientific_plots [plot-feature-importance :as ~helper])
     (~helper ~values ~@options)))
+
+(defmacro defnetwork [name input-shape #* layers]
+  "Define a native PyTorch network factory from literal layer declarations."
+  (when (or (not (isinstance name hy.models.Symbol))
+            (not (isinstance input-shape hy.models.List))
+            (not layers))
+    (raise (ValueError "defnetwork expects a name, input shape and layers")))
+  (defn encode-layer [node]
+    (cond
+      (isinstance node hy.models.Expression)
+        (hy.models.List (lfor child node (encode-layer child)))
+      (isinstance node hy.models.Symbol) (hy.models.String (str node))
+      (isinstance node hy.models.Keyword) (hy.models.String (+ ":" node.name))
+      (isinstance node hy.models.Integer) node
+      (isinstance node hy.models.Float) node
+      True (raise (ValueError "defnetwork layers require literal symbols, keywords and numbers"))))
+  (setv declarations (hy.models.List (lfor layer layers (encode-layer layer))))
+  (setv helper (hy.gensym "lispyn_network"))
+  `(defn ~name []
+    (import lispyn.network [make-network :as ~helper])
+    (~helper ~input-shape ~declarations)))
