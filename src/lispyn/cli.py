@@ -110,6 +110,7 @@ def parser() -> argparse.ArgumentParser:
     )
     verify.add_argument("archive", type=Path, help="Previously created Lispyn capsule .zip")
     verify.add_argument("--json", action="store_true", help="Print machine-readable integrity findings")
+    verify.add_argument("--dataset", action="append", metavar="ID=PATH", help="Verify every declared external dataset (repeatable)")
     gallery = sub.add_parser(
         "gallery", help="Compile examples into example_generated_notebooks/ without execution"
     )
@@ -265,7 +266,14 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         if args.command == "verify-capsule":
             from .capsule import verify_capsule
-            report = verify_capsule(args.archive)
+            datasets = None
+            if args.dataset is not None:
+                datasets = []
+                for item in args.dataset:
+                    if "=" not in item:
+                        raise LispynError("--dataset must use ID=PATH")
+                    datasets.append(item.split("=", 1))
+            report = verify_capsule(args.archive, datasets=datasets)
             if args.json:
                 print(json.dumps(report, indent=2))
             else:
@@ -274,6 +282,8 @@ def main(argv: list[str] | None = None) -> int:
                     f"{report['executed_code_cells']} executed cells; "
                     f"source SHA-256 {report['source_sha256']}"
                 )
+                if "datasets_verified" in report:
+                    print(f"External datasets verified: {report['datasets_verified']}")
                 print("SHA-256 is an integrity check, not proof of authorship or research accuracy.")
             return 0
         if args.command == "audit":

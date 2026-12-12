@@ -36,3 +36,27 @@ def test_shape_validation():
         make_network([3, 8, 8], [["linear", 10]])
     with pytest.raises(ValueError, match="duplicate"):
         make_network([3, 8, 8], [["conv2d", 4, ":kernel", 3, ":kernel", 1]])
+
+
+def test_projected_residual_cpu(tmp_path):
+    torch = pytest.importorskip("torch")
+    source = tmp_path / "projection.hy"
+    source.write_text(
+        '(require lispyn.macros [defnetwork])\n'
+        '(defnetwork projected [3 8 8]\n'
+        '  (residual (projection (conv2d 8 :kernel 1 :stride 2))\n'
+        '    (conv2d 8 :kernel 3 :padding 1 :stride 2) (relu))\n'
+        '  (global-average-pool) (linear 4))\n'
+        '(setv model (projected))\n', encoding="utf-8")
+    ns = {}
+    exec(compile(compile_hy(source), str(source), "exec"), ns)
+    model = ns["model"]
+    result = model(torch.ones(2, 3, 8, 8))
+    assert tuple(result.shape) == (2, 4)
+    assert model.network_shapes[0]["projection"][0]["output"] == [8, 4, 4]
+    assert "projection" in model.network_dot
+    result.sum().backward()
+    assert all(p.grad is not None for p in model.parameters())
+    from lispyn.network import make_network
+    with pytest.raises(ValueError, match="residual shape mismatch"):
+        make_network([3, 8, 8], [["residual", ["projection", ["identity"]], ["conv2d", 8]]])

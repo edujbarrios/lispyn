@@ -21,3 +21,5 @@ Use existing `audit`, `capsule`, `verify-capsule`, and `sweep` commands for prov
 See the [macro catalog](supported_macros/README.md) for `with-device` and `with-profiler`.
 Select accelerators explicitly where reproducibility requires it. PyTorch remains optional and must be installed separately.
 Profiling activities are supplied by the caller; CPU profiling is a useful portable starting point.
+
+Hy translation has a 120-second default subprocess timeout (configurable via the Python `compile_hy(..., timeout=...)` API). This bounds ordinary compilation waits, not macro side effects or child processes; it is not a sandbox.

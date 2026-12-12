@@ -46,3 +46,17 @@ def test_run_hy_uses_current_environment_script(tmp_path, monkeypatch):
     monkeypatch.setattr(compiler.subprocess, "run", fake_run)
     assert compiler.run_hy(source) == 0
     assert commands[0][0] == [str(exe), str(source)]
+
+
+def test_compile_timeout_is_reported(tmp_path, monkeypatch):
+    import pytest
+    import subprocess
+    source = tmp_path / "experiment.hy"
+    source.write_text("(print 3)\n")
+    monkeypatch.setattr(compiler, "find_hy_executable", lambda name: name)
+    def expire(cmd, **kwargs):
+        assert kwargs["timeout"] == 2
+        raise subprocess.TimeoutExpired(cmd, 2)
+    monkeypatch.setattr(compiler.subprocess, "run", expire)
+    with pytest.raises(compiler.LispynError, match="timed out after 2 seconds"):
+        compiler.compile_hy(source, timeout=2)

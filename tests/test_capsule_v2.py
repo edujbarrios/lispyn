@@ -52,3 +52,21 @@ def test_restore_v1_and_reject_bad_dataset_id(tmp_path):
     assert reproduce_capsule(archive, tmp_path / "legacy")["valid"]
     with pytest.raises(LispynError, match="identifiers"):
         create_capsule(source, notebook, tmp_path / "invalid.zip", datasets=[("../bad", source)])
+
+
+def test_verify_external_datasets(tmp_path, capsys):
+    source, notebook = experiment(tmp_path)
+    data = tmp_path / "data.csv"
+    data.write_bytes(b"a,b")
+    archive = tmp_path / "study.zip"
+    create_capsule(source, notebook, archive, datasets=[("train", data)])
+    assert verify_capsule(archive, datasets=[("train", data)])["datasets_verified"] == 1
+    assert main(["verify-capsule", str(archive), "--dataset", f"train={data}", "--json"]) == 0
+    assert json.loads(capsys.readouterr().out)["datasets_verified"] == 1
+    with pytest.raises(LispynError, match="All declared"):
+        verify_capsule(archive, datasets=[])
+    with pytest.raises(LispynError, match="Unknown or duplicate"):
+        verify_capsule(archive, datasets=[("test", data)])
+    data.write_bytes(b"c,d")
+    with pytest.raises(LispynError, match="Dataset integrity mismatch"):
+        verify_capsule(archive, datasets=[("train", data)])

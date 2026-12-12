@@ -35,7 +35,7 @@ def check_source(source: Path) -> Path:
     return source
 
 
-def compile_hy(source: Path, *, cwd: Path | None = None) -> str:
+def compile_hy(source: Path, *, cwd: Path | None = None, timeout: float = 120) -> str:
     """Translate a Hy source file to Python; never execute its output here.
 
     IMPORTANT: Hy macros may run arbitrary Python at *compile time*. Only build
@@ -45,13 +45,17 @@ def compile_hy(source: Path, *, cwd: Path | None = None) -> str:
     hy2py = find_hy_executable("hy2py")
     if hy2py is None:
         raise LispynError("hy2py not found in this Python environment. Install Hy and Lispyn.")
-    result = subprocess.run(
-        [hy2py, str(source)],
-        cwd=cwd or source.parent,
-        text=True,
-        capture_output=True,
-        check=False,
-    )
+    try:
+        result = subprocess.run(
+            [hy2py, str(source)],
+            cwd=cwd or source.parent,
+            text=True,
+            capture_output=True,
+            check=False,
+            timeout=timeout,
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise LispynError(f"Hy compilation timed out after {timeout} seconds for {source.name}") from exc
     if result.returncode:
         raise LispynError(
             f"Hy compilation failed for {source.name}:\n" + (result.stderr.strip() or result.stdout.strip())

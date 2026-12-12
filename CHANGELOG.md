@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.47.0 — 2026-12-12 — Concise onboarding and reliability
+
+- Rewrite the landing README around a single runnable native PyTorch example and three execution workflows.
+- Support explicit residual projections with shape validation and diagram labels.
+- Verify original external dataset hashes using `verify-capsule --dataset ID=PATH`.
+- Bound Hy translation with a configurable subprocess timeout and improve capsule manifest validation.
+- Include reproducibility documentation in source distributions and extend regression tests.
+
+
 ## 0.46.0 — 2026-12-12 — Declarative networks and research capsules
 
 - Add `defnetwork` for native shape-validated PyTorch networks, residual blocks and DOT diagrams.

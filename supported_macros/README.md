@@ -1632,7 +1632,7 @@ Returns a Matplotlib `Figure` and optionally saves `.png` or `.svg`. Supports th
 (print model.network-dot)
 ```
 
-Input excludes batch axis. Supported literal layers: conv2d, max-pool, batch-norm, relu, gelu, identity, dropout, flatten, global-average-pool, linear and additive residual (matching shapes only). PyTorch is optional and required at factory invocation. See [runnable example](../examples/declarative_network.hy).
+Input excludes batch axis. Supported literal layers: conv2d, max-pool, batch-norm, relu, gelu, identity, dropout, flatten, global-average-pool, linear and additive residual (matching branch and skip shapes; optional explicit projection). Use `(residual (projection (conv2d 32 :kernel 1 :stride 2)) (conv2d 32 :kernel 3 :padding 1 :stride 2) (relu))` when changing channels or spatial dimensions. The projection must be the first form and both paths must match. PyTorch is optional and required at factory invocation. See [runnable example](../examples/declarative_network.hy).
 
 ## Other useful Lispyn commands (not macros)
 

@@ -126,6 +126,23 @@ def _zip_info(name):
     return item
 
 
+def _dataset_record(label, path):
+    if not isinstance(label, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,127}", label):
+        raise LispynError("Dataset identifiers must be unique simple names")
+    path = Path(path).expanduser()
+    if path.is_symlink() or not path.is_file():
+        raise LispynError("Dataset must be a regular non-symlink file")
+    digest, size = sha256(), 0
+    try:
+        with path.open("rb") as stream:
+            for block in iter(lambda: stream.read(1024 * 1024), b""):
+                size += len(block)
+                digest.update(block)
+    except OSError as exc:
+        raise LispynError(f"Cannot read dataset {label}: {exc}") from exc
+    return {"id": label, "bytes": size, "sha256": digest.hexdigest()}
+
+
 def create_capsule(source, notebook, output, *, run=None, reproducible=False,
                    lockfile=None, datasets=None, git_commit=None, checkpoint=None):
     """Create a portable ZIP without executing/recompiling a Hy experiment.
@@ -175,18 +192,11 @@ def create_capsule(source, notebook, output, *, run=None, reproducible=False,
         records = []
         seen = set()
         for label, path in datasets or ():
-            if not isinstance(label, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,127}", label) or label in seen:
+            record = _dataset_record(label, path)
+            if label in seen:
                 raise LispynError("Dataset identifiers must be unique simple names")
             seen.add(label)
-            path = Path(path).expanduser()
-            if path.is_symlink() or not path.is_file():
-                raise LispynError("Dataset must be a regular non-symlink file")
-            digest, size = sha256(), 0
-            with path.open("rb") as stream:
-                for block in iter(lambda: stream.read(1024 * 1024), b""):
-                    size += len(block)
-                    digest.update(block)
-            records.append({"id": label, "bytes": size, "sha256": digest.hexdigest()})
+            records.append(record)
         if lockfile is not None:
             files[_LOCK] = _read_regular(lockfile, "dependency lockfile", _MAX_JSON)
         if checkpoint is not None:
@@ -289,6 +299,19 @@ def _verify_capsule(path, *, include_files=False):
     if schema == 2:
         provenance = _json_document(files[_PROVENANCE], "provenance")
         _json_document(files[_CRATE], "RO-Crate")
+        records = provenance.get("datasets")
+        if not isinstance(records, list):
+            raise LispynError("Invalid capsule dataset records")
+        seen = set()
+        for row in records:
+            if not isinstance(row, dict):
+                raise LispynError("Invalid capsule dataset record")
+            label, size, digest = row.get("id"), row.get("bytes"), row.get("sha256")
+            if (not isinstance(label, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,127}", label)
+                    or label in seen or type(size) is not int or size < 0
+                    or not isinstance(digest, str) or not _DIGEST.fullmatch(digest)):
+                raise LispynError("Invalid capsule dataset record")
+            seen.add(label)
         for field, member in (("lockfile", _LOCK), ("checkpoint", _CHECKPOINT)):
             if provenance.get(field) != (member if member in files else None):
                 raise LispynError("Capsule provenance references do not match members")
@@ -296,7 +319,7 @@ def _verify_capsule(path, *, include_files=False):
     if not isinstance(entries, list) or len(entries) != len(files) - 1:
         raise LispynError("Capsule manifest file listing does not match the ZIP")
     names = [row.get("path") for row in entries if isinstance(row, dict)]
-    if len(names) != len(entries) or len(set(names)) != len(names) or set(names) != set(files) - {_MANIFEST}:
+    if len(names) != len(entries) or not all(isinstance(name, str) for name in names) or len(set(names)) != len(names) or set(names) != set(files) - {_MANIFEST}:
         raise LispynError("Capsule manifest contains invalid file entries")
     for entry in entries:
         data = files[entry["path"]]
@@ -335,9 +358,25 @@ def _verify_capsule(path, *, include_files=False):
     return (report, files) if include_files else report
 
 
-def verify_capsule(path):
-    """Verify both capsule schemas without extraction or execution."""
-    return _verify_capsule(path)
+def verify_capsule(path, *, datasets=None):
+    """Verify archive integrity and optionally all declared external datasets."""
+    report = _verify_capsule(path)
+    if datasets is None:
+        return report
+    records = report.get("reproducibility", {}).get("datasets", [])
+    expected = {row["id"]: row for row in records}
+    checked = {}
+    for label, file in datasets:
+        if label not in expected or label in checked:
+            raise LispynError("Unknown or duplicate dataset identifier")
+        actual = _dataset_record(label, file)
+        if any(actual[key] != expected[label][key] for key in ("bytes", "sha256")):
+            raise LispynError(f"Dataset integrity mismatch: {label}")
+        checked[label] = actual
+    if set(checked) != set(expected):
+        raise LispynError("All declared datasets must be supplied for dataset verification")
+    report["datasets_verified"] = len(checked)
+    return report
 
 
 def reproduce_capsule(path, output):

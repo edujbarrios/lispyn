@@ -68,15 +68,28 @@ def _layers(shape, specs, depth=0):
         elif kind == "dropout" and len(args) == 1:
             module = nn.Dropout(_dropout(args[0]))
         elif kind == "residual" and args:
+            projection = None
+            skip_shape = shape
+            skip_trace = []
+            if isinstance(args[0], (list, tuple)) and args[0] and args[0][0] == "projection":
+                projection_specs = args[0][1:]
+                if not projection_specs or len(args) == 1:
+                    raise ValueError("residual projection and main branch must contain layers")
+                skip, skip_shape, skip_trace = _layers(shape, projection_specs, depth + 1)
+                projection = nn.Sequential(*skip)
+                args = args[1:]
             branch, final, child_trace = _layers(shape, args, depth + 1)
-            if final != shape:
-                raise ValueError(f"residual shape mismatch: {shape} -> {final}")
-            module = Residual(nn.Sequential(*branch))
+            if final != skip_shape:
+                raise ValueError(f"residual shape mismatch: branch {final} vs skip {skip_shape}")
+            module = Residual(nn.Sequential(*branch), projection)
+            shape = final
         else:
             raise ValueError(f"Invalid or unsupported layer: {kind}")
         row = {"layer": kind, "input": list(before), "output": list(shape)}
         if kind == "residual":
             row["children"] = child_trace
+            if skip_trace:
+                row["projection"] = skip_trace
         modules.append(module)
         trace.append(row)
     return modules, shape, trace
@@ -102,7 +115,8 @@ def make_network(input_shape, layers):
         lines.append(f'  {node} [label="{row["layer"]} {tuple(row["output"])}"];')
         lines.append(f"  {previous} -> {node};")
         if row["layer"] == "residual":
-            lines.append(f'  {previous} -> {node} [style=dashed,label="skip"];')
+            label = "projection" if "projection" in row else "skip"
+            lines.append(f'  {previous} -> {node} [style=dashed,label="{label}"];')
         previous = node
     lines.append("}")
     model.network_dot = "\n".join(lines)
