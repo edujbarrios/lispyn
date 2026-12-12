@@ -105,6 +105,7 @@ jobs:
        startsWith(github.event.head_commit.message, 'release: publish v') &&
        endsWith(github.event.head_commit.message, ' [pypi]'))
     strategy:
+      fail-fast: false
       matrix:
         os: [ubuntu-24.04, windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
@@ -124,6 +125,42 @@ jobs:
           python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
           python -m pytest -q tests/test_developer_tools.py::test_device_and_profiler_cpu tests/test_neural_composition.py tests/test_scientific_ai.py tests/test_network.py tests/test_readme_workflows.py
 
+  ci-gate:
+    name: Require complete CI and package verification
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      startsWith(github.event.head_commit.message, 'release: publish v') &&
+      endsWith(github.event.head_commit.message, ' [pypi]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      actions: read
+    steps:
+      - name: Require successful independent workflows for this exact commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          for workflow in tests.yml package.yml; do
+            echo "Checking $workflow for $GITHUB_SHA"
+            while true; do
+              result="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$workflow/runs?head_sha=$GITHUB_SHA&event=push&per_page=20" --jq '.workflow_runs | sort_by(.id) | last // {}')"
+              status="$(jq -r '.status // "not_found"' <<< "$result")"
+              conclusion="$(jq -r '.conclusion // ""' <<< "$result")"
+              if [[ "$status" == "completed" ]]; then
+                if [[ "$conclusion" != "success" ]]; then
+                  echo "::error::$workflow finished with $conclusion"
+                  exit 1
+                fi
+                echo "$workflow passed"
+                break
+              fi
+              echo "$workflow: $status"
+              sleep 15
+            done
+          done
+
   publish:
     name: Publish to PyPI (Trusted Publishing)
     # Tags are created only after the main-branch publish succeeds.
@@ -132,7 +169,7 @@ jobs:
     concurrency:
       group: lispyn-pypi-publish
       cancel-in-progress: false
-    needs: [build, platform-smoke]
+    needs: [build, platform-smoke, ci-gate]
     runs-on: ubuntu-24.04
     environment:
       name: pypi

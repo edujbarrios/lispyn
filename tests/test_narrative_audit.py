@@ -262,3 +262,29 @@ def test_hy_runtime_narrative_renders_in_jupyter_and_audits(tmp_path, capsys):
     audit = audit_notebook(output, source=source)
     assert audit["ready_to_share"] is True
     assert audit["source_verified"] is True
+
+
+@pytest.mark.parametrize("bad_metadata", ["invalid", [], 42, None])
+def test_audit_malformed_lispyn_metadata_is_not_ready(tmp_path, bad_metadata):
+    from nbformat.v4 import new_notebook, new_code_cell
+    path = tmp_path / "bad_metadata.ipynb"
+    nb = new_notebook(cells=[new_code_cell("print(1)", execution_count=1)],
+                      metadata={"lispyn": bad_metadata})
+    nbformat.write(nb, path)
+    result = audit_notebook(path)
+    assert result["ready_to_share"] is False
+    assert "invalid_lispyn_metadata" in result["issues"]
+
+
+def test_audit_requires_source_filename_when_verifying(tmp_path):
+    from hashlib import sha256
+    from nbformat.v4 import new_notebook, new_code_cell
+    source = tmp_path / "study.hy"
+    source.write_bytes(b"(print 1)")
+    path = tmp_path / "missing_name.ipynb"
+    nb = new_notebook(cells=[new_code_cell("print(1)", execution_count=1)],
+                      metadata={"lispyn": {"source_sha256": sha256(source.read_bytes()).hexdigest()}})
+    nbformat.write(nb, path)
+    result = audit_notebook(path, source=source)
+    assert result["ready_to_share"] is False
+    assert "source_filename_mismatch" in result["issues"]

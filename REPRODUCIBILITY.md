@@ -24,3 +24,5 @@ lispyn verify-capsule study.zip --dataset train=training.csv --json
 ```
 
 Repeat the option for multiple datasets. Missing, unknown, duplicate or changed datasets fail verification. With no dataset options, only archive members are verified.
+
+From 0.48 onward, the notebook source digest covers exact source bytes (including Windows line endings), and the environment record includes installed Lispyn, notebook and plotting dependencies. Old notebooks whose hashes were computed from normalized line endings may need to be rebuilt and executed again.

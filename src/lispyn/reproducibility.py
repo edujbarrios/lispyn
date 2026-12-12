@@ -41,8 +41,9 @@ def seed_all(seed: int) -> int:
 def environment_info() -> dict:
     """Public package versions only; no hostnames, paths or environment vars."""
     packages = {}
-    for name in ("hy", "torch", "torchvision", "torchaudio", "torchcodec",
-                 "numpy", "transformers", "peft"):
+    for name in ("lispyn", "hy", "torch", "torchvision", "torchaudio", "torchcodec",
+                 "numpy", "pandas", "matplotlib", "nbformat", "nbclient",
+                 "ipykernel", "packaging", "transformers", "peft"):
         try:
             packages[name] = metadata.version(name)
         except metadata.PackageNotFoundError:

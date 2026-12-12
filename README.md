@@ -55,6 +55,8 @@ This uses a native PyTorch model and optimizer on synthetic data, not a performa
 
 ## What you can do
 
+For humans and AI agents: compose `defpredict-step`, `collect-batches`, `with-torch-seed` and `with-clean-gradients` for explicit prediction, iteration and state management.
+
 | Task | Examples |
 | --- | --- |
 | Define neural networks | `defnetwork`, `defmodel`, `deftransformer` |
@@ -87,6 +89,8 @@ To run the repository examples locally:
 git clone https://github.com/edujbarrios/lispyn.git
 cd lispyn
 lispyn execute examples/hello.hy
+# Full PyTorch experiment (requires torch):
+lispyn execute examples/quickstart.hy
 # Optional full research environment:
 pip install -r requirements.txt
 ```

@@ -78,3 +78,23 @@ def test_hy_raw_and_tag_macros_are_direct_run_no_ops(tmp_path):
     assert 'tags-ok 5' in run.stdout
     nb = build_notebook(src)
     nbformat.validate(nb)
+
+
+@pytest.mark.parametrize("line_ending", [b"\n", b"\r\n", b"\r"])
+def test_source_provenance_hashes_exact_bytes(tmp_path, line_ending):
+    from hashlib import sha256
+    from unittest.mock import patch
+    source = tmp_path / "line_endings.hy"
+    raw = line_ending.join([b"(print 7)", b""])
+    source.write_bytes(raw)
+    with patch("lispyn.notebooks.compile_hy", return_value="print(7)"):
+        nb = build_notebook(source)
+    assert nb.metadata.lispyn.source_sha256 == sha256(raw).hexdigest()
+    nb.cells[-1].execution_count = 1
+    from lispyn.notebooks import write_notebook
+    from lispyn.notebook_audit import audit_notebook
+    path = write_notebook(nb, tmp_path / "executed.ipynb")
+    assert audit_notebook(path, source=source)["ready_to_share"]
+    from lispyn.capsule import create_capsule, verify_capsule
+    archive = create_capsule(source, path, tmp_path / "study.zip")
+    assert verify_capsule(archive)["valid"]

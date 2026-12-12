@@ -189,7 +189,8 @@ def build_notebook(source: Path) -> nbformat.NotebookNode:
     macro you use in a later code cell.
     """
     source = check_source(source)
-    text = source.read_text(encoding="utf-8")
+    raw = source.read_bytes()
+    text = raw.decode("utf-8").replace("\r\n", "\n").replace("\r", "\n")
     parts = []
     for kind, content in split_sections(text):
         if kind == "code":
@@ -260,7 +261,7 @@ def build_notebook(source: Path) -> nbformat.NotebookNode:
             "language_info": {"name": "python"},
             "lispyn": {
                 "source": source.name,
-                "source_sha256": sha256(text.encode("utf-8")).hexdigest(),
+                "source_sha256": sha256(raw).hexdigest(),
                 "author": "Eduardo J. Barrios",
             },
         },

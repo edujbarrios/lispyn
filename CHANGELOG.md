@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.48.0 — 2026-12-12 — Release reliability and provenance
+
+- Restore concise README references required by existing macro and quickstart tests; no assertions removed.
+- Hash exact Hy source bytes, including CRLF, and reject malformed notebook provenance cleanly.
+- Record Lispyn, Jupyter and plotting package versions in reproducibility manifests.
+- Require successful full CI and package verification for the exact release commit before PyPI upload; keep matrix jobs running independently on failure.
+- Add source-byte, malformed-provenance and environment regression tests.
+
+
 ## 0.47.0 — 2026-12-12 — Concise onboarding and reliability
 
 - Rewrite the landing README around a single runnable native PyTorch example and three execution workflows.

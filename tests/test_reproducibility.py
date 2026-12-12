@@ -95,3 +95,11 @@ def test_manifest_not_generated_without_opt_in():
     result = train(torch.nn.Linear(2, 2), data,
                    loss_fn=torch.nn.CrossEntropyLoss(), device="cpu")
     assert result.manifest_path is None
+
+
+def test_environment_records_notebook_dependencies():
+    from importlib.metadata import version
+    from lispyn.reproducibility import environment_info
+    info = environment_info()
+    for package in ("lispyn", "hy", "numpy", "matplotlib", "nbformat", "nbclient", "ipykernel", "packaging"):
+        assert info["packages"][package] == version(package)

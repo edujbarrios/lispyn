@@ -44,10 +44,13 @@ def audit_notebook(path, *, source=None):
         for cell in code_cells
     )
     metadata = notebook.metadata.get("lispyn", {})
+    invalid_metadata = not isinstance(metadata, dict)
+    if invalid_metadata:
+        metadata = {}
     source_name = metadata.get("source")
     digest = metadata.get("source_sha256")
     verified = None
-    issues = []
+    issues = ["invalid_lispyn_metadata"] if invalid_metadata else []
 
     if not code_cells:
         issues.append("no_code_cells")
@@ -66,7 +69,7 @@ def audit_notebook(path, *, source=None):
         verified = isinstance(digest, str) and digest == actual
         if not verified:
             issues.append("source_hash_mismatch")
-        if isinstance(source_name, str) and source_name != source.name:
+        if not isinstance(source_name, str) or source_name != source.name:
             issues.append("source_filename_mismatch")
 
     return {
