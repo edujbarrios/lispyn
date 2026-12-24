@@ -256,3 +256,21 @@ def test_legacy_parameter_tag_supported(tmp_path):
     assert list_parameters(notebook)[0]["name"] == "seed"
     apply_overrides(notebook, {"seed": 10})
     assert _parameter_values(notebook)["seed"] == 10
+
+
+def test_failed_sweep_rolls_back(tmp_path, monkeypatch):
+    from pathlib import Path
+
+    notebook = build_notebook(make_source(tmp_path))
+    output = tmp_path / "variants"
+    link = Path.hardlink_to
+
+    def fail_manifest(target, source):
+        if target.name == "sweep.json":
+            raise OSError("manifest failed")
+        return link(target, source)
+
+    monkeypatch.setattr(Path, "hardlink_to", fail_manifest)
+    with pytest.raises(OSError, match="manifest failed"):
+        build_sweep(notebook, {"epochs": [1, 2]}, output)
+    assert not list(output.iterdir())

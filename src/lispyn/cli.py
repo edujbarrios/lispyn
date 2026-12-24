@@ -9,6 +9,7 @@ import argparse
 import json
 from pathlib import Path
 import sys
+import tempfile
 
 from . import __version__
 from .compiler import LispynError, check_source, run_hy
@@ -341,6 +342,10 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "run":
             return run_hy(source)
         output = getattr(args, "output", None) or source.with_suffix(".ipynb")
+        if args.command in ("build", "execute"):
+            output = output.expanduser().resolve()
+            if output == source or (output.exists() and output.samefile(source)):
+                raise LispynError("Notebook output would overwrite the Hy source")
         notebook = build_notebook(source)
         if args.command in ("parameters", "sweep", "build", "execute"):
             from .parameterization import (
@@ -380,13 +385,25 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         if args.timeout < -1:
             raise LispynError("--timeout must be -1 (unlimited) or a nonnegative number")
-        # Save the notebook before running so the generated artifact survives
-        # kernel startup errors, and save available outputs after cell errors.
-        write_notebook(notebook, output)
         try:
             execute_notebook(notebook, cwd=source.parent, timeout=args.timeout, kernel=args.kernel)
-        finally:
-            write_notebook(notebook, output)
+        except Exception:
+            recovery = output
+            try:
+                if output.exists():
+                    with tempfile.NamedTemporaryFile(
+                        dir=output.parent, prefix=output.stem + ".failed-",
+                        suffix=".ipynb", delete=False,
+                    ) as handle:
+                        recovery = Path(handle.name)
+                write_notebook(notebook, recovery)
+                print(f"Partial notebook saved: {recovery}", file=sys.stderr)
+            except Exception as error:
+                if recovery != output:
+                    recovery.unlink(missing_ok=True)
+                print(f"Could not save partial notebook: {error}", file=sys.stderr)
+            raise
+        write_notebook(notebook, output)
         print(f"Executed and saved: {Path(output).resolve()}")
         return 0
     except (LispynError, OSError) as exc:

@@ -30,6 +30,10 @@ CELL_TAG = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]*$")
 
 
 def split_sections(text: str) -> list[tuple[str, str]]:
+    return _parse_sections(text)[0]
+
+
+def _parse_sections(text: str) -> tuple[list[tuple[str, str]], bool]:
     """Partition a Hy file using '; %% [code|markdown]' comments."""
     sections: list[tuple[str, str]] = []
     kind = "code"
@@ -57,16 +61,32 @@ def split_sections(text: str) -> list[tuple[str, str]]:
         if content:
             sections.append((kind, content))
 
-    for line in text.splitlines(keepends=True):
-        match = CELL_MARKER.match(line.strip("\r\n"))
-        if match:
+    source_lines = text.splitlines(keepends=True)
+    markers = {i: match for i, line in enumerate(source_lines, 1)
+               if (match := CELL_MARKER.match(line.rstrip("\r\n")))}
+    if markers:
+        import hy
+
+        # A marker inside a multiline form is data or an internal comment.
+        try:
+            for form in hy.read_many(text):
+                if form.end_line > form.start_line:
+                    for i in range(form.start_line + 1, form.end_line):
+                        markers.pop(i, None)
+        except Exception as exc:
+            if not any(m.group(1) == "markdown" for m in markers.values()):
+                raise LispynError(f"Cannot parse Hy source for notebook cells: {exc}") from exc
+            # Let flush() diagnose non-comment Markdown lines first.
+
+    for i, line in enumerate(source_lines, 1):
+        if (match := markers.get(i)):
             flush()
             lines = []
             kind = match.group(1) or "code"
         else:
             lines.append(line)
     flush()
-    return sections
+    return sections, bool(markers)
 
 
 def split_markdown_macros(code: str) -> list[tuple[str, str]]:
@@ -192,15 +212,15 @@ def build_notebook(source: Path) -> nbformat.NotebookNode:
     raw = source.read_bytes()
     text = raw.decode("utf-8").replace("\r\n", "\n").replace("\r", "\n")
     parts = []
-    for kind, content in split_sections(text):
+    sections, has_markers = _parse_sections(text)
+    for kind, content in sections:
         if kind == "code":
             parts.extend(split_markdown_macros(content))
         else:
             parts.append((kind, content))
 
-    has_markers = any(CELL_MARKER.match(line) for line in text.splitlines())
     has_directives = any(NOTEBOOK_FORM.search(content) for kind, content in
-                         split_sections(text) if kind == "code")
+                         sections if kind == "code")
     cells = [new_markdown_cell(f"# {source.stem}\n\n{ATTRIBUTION}")]
 
     if not has_markers and not has_directives:
@@ -272,7 +292,12 @@ def write_notebook(notebook: nbformat.NotebookNode, output: Path) -> Path:
     output = output.expanduser().resolve()
     output.parent.mkdir(parents=True, exist_ok=True)
     nbformat.validate(notebook)
-    nbformat.write(notebook, output)
+    with tempfile.TemporaryDirectory(dir=output.parent, prefix=".lispyn-") as directory:
+        staged = Path(directory) / output.name
+        nbformat.write(notebook, staged)
+        if output.is_file():
+            staged.chmod(output.stat().st_mode & 0o777)
+        staged.replace(output)
     return output
 
 

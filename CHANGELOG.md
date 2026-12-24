@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.48.1 — 2026-12-24 — Safer notebook generation
+
+- Reject build and execute outputs that alias the Hy source.
+- Save notebooks atomically. Failed reruns preserve prior output and report a separate recovery file.
+- Respect multiline Hy forms when splitting cells and reuse parsed sections.
+- Stage sweeps before publication and roll back partial writes on errors.
+
 ## 0.48.0 — 2026-12-12 — Release reliability and provenance
 
 - Restore concise README references required by existing macro and quickstart tests; no assertions removed.

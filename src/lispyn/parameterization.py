@@ -11,6 +11,7 @@ Compiling a *trusted* Hy source still invokes its compile-time macros.
 from __future__ import annotations
 
 import ast
+import tempfile
 from copy import deepcopy
 from hashlib import sha256
 from itertools import product
@@ -266,18 +267,33 @@ def build_sweep(notebook, grid, output_dir, *, max_variants=MAX_VARIANTS):
         "source_sha256": notebook.metadata.lispyn.get("source_sha256"),
         "variants": [],
     }
-    for index, values in enumerate(product(*(choices for _, choices in dimensions))):
-        overrides = dict(zip((name for name, _ in dimensions), values))
-        variant = deepcopy(notebook)
-        apply_overrides(variant, overrides)
-        variant.metadata.lispyn["variant"] = index + 1
-        filename = outputs[index]
-        write_notebook(variant, directory / filename)
-        manifest["variants"].append({
-            "notebook": filename, "parameters": overrides,
-        })
-    (directory / "sweep.json").write_text(
-        json.dumps(manifest, indent=2, allow_nan=False) + "\n",
-        encoding="utf-8",
-    )
+    with tempfile.TemporaryDirectory(dir=directory, prefix=".sweep-") as tmp:
+        stage = Path(tmp)
+        for index, values in enumerate(product(*(choices for _, choices in dimensions))):
+            overrides = dict(zip((name for name, _ in dimensions), values))
+            variant = deepcopy(notebook)
+            apply_overrides(variant, overrides)
+            variant.metadata.lispyn["variant"] = index + 1
+            filename = outputs[index]
+            write_notebook(variant, stage / filename)
+            manifest["variants"].append({
+                "notebook": filename, "parameters": overrides,
+            })
+        (stage / "sweep.json").write_text(
+            json.dumps(manifest, indent=2, allow_nan=False) + "\n",
+            encoding="utf-8",
+        )
+
+        # Publish the manifest last. Hard links never replace existing files.
+        published = []
+        try:
+            for name in [*outputs, "sweep.json"]:
+                target = directory / name
+                target.hardlink_to(stage / name)
+                published.append(target)
+        except BaseException:
+            for target in reversed(published):
+                if target.exists() and target.samefile(stage / target.name):
+                    target.unlink()
+            raise
     return directory / "sweep.json"
