@@ -224,7 +224,11 @@ def build_notebook(source: Path) -> nbformat.NotebookNode:
     cells = [new_markdown_cell(f"# {source.stem}\n\n{ATTRIBUTION}")]
 
     if not has_markers and not has_directives:
-        cells.append(new_code_cell(compile_hy(source)))
+        # Compile the same bytes whose digest is recorded, even during edits.
+        with tempfile.TemporaryDirectory(prefix="lispyn-source-") as tmp:
+            snapshot = Path(tmp) / source.name
+            snapshot.write_bytes(raw)
+            cells.append(new_code_cell(compile_hy(snapshot, cwd=source.parent)))
     else:
         pending_tags = None
         for kind, content in parts:
@@ -292,17 +296,15 @@ def write_notebook(notebook: nbformat.NotebookNode, output: Path) -> Path:
     output = output.expanduser().resolve()
     output.parent.mkdir(parents=True, exist_ok=True)
     nbformat.validate(notebook)
-    with tempfile.TemporaryDirectory(dir=output.parent, prefix=".lispyn-") as directory:
-        staged = Path(directory) / output.name
+    from .storage import atomic_file
+    with atomic_file(output) as staged:
         nbformat.write(notebook, staged)
-        if output.is_file():
-            staged.chmod(output.stat().st_mode & 0o777)
-        staged.replace(output)
+
     return output
 
 
 def execute_notebook(notebook: nbformat.NotebookNode, *, cwd: Path, timeout: int = 900,
-                     kernel: str = "python3") -> nbformat.NotebookNode:
+                     kernel: str = "python3", resume: bool = False) -> nbformat.NotebookNode:
     """Run Python cells in a Jupyter kernel, without spawning a web UI."""
     try:
         from nbclient import NotebookClient
@@ -316,4 +318,7 @@ def execute_notebook(notebook: nbformat.NotebookNode, *, cwd: Path, timeout: int
         kernel_name=kernel,
         resources={"metadata": {"path": str(cwd.resolve())}},
     )
+    if resume:
+        import os
+        return client.execute(env=dict(os.environ, LISPYN_RESUME="1"))
     return client.execute()
