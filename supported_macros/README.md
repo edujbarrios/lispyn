@@ -1,6 +1,6 @@
 # Supported Lispyn macros
 
-**The complete Hy/Lisp macro reference — 124 macros, with usage examples.**
+**The complete Hy/Lisp macro reference — 142 macros, with usage examples.**
 
 Lispyn's API is **Hy macros**. They compose ordinary Python, pandas, PyTorch, Matplotlib and Jupyter; they do not replace those libraries. This file is the **single source of truth for supported macros**, grouped by AI notebook task (including research and production prototyping). The implementations live in [`src/lispyn/macros.hy`](../src/lispyn/macros.hy).
 
@@ -1633,6 +1633,172 @@ Returns a Matplotlib `Figure` and optionally saves `.png` or `.svg`. Supports th
 ```
 
 Input excludes batch axis. Supported literal layers: conv2d, max-pool, batch-norm, relu, gelu, identity, dropout, flatten, global-average-pool, linear and additive residual (matching branch and skip shapes; optional explicit projection). Use `(residual (projection (conv2d 32 :kernel 1 :stride 2)) (conv2d 32 :kernel 3 :padding 1 :stride 2) (relu))` when changing channels or spatial dimensions. The projection must be the first form and both paths must match. PyTorch is optional and required at factory invocation. See [runnable example](../examples/declarative_network.hy).
+
+## Offline research and training tools
+
+### `prompt-template`
+
+**Purpose:** Render named fields from a mapping without evaluating expressions.
+
+```hy
+(require lispyn.macros [prompt-template])
+(prompt-template "Hello {name}" {"name" "Ada"})
+```
+
+### `evaluate-prompts`
+
+**Purpose:** Call a generator once per prompt and return scored records.
+
+```hy
+(require lispyn.macros [evaluate-prompts])
+(evaluate-prompts ["hello"] str (fn [prompt answer] (len answer)))
+```
+
+### `chunk-text`
+
+**Purpose:** Split text into character windows with optional overlap.
+
+```hy
+(require lispyn.macros [chunk-text])
+(chunk-text "abcdef" 4 1)
+```
+
+### `semantic-search`
+
+**Purpose:** Rank a matrix of row embeddings by cosine similarity to a vector. Return index and score pairs.
+
+```hy
+(require lispyn.macros [semantic-search])
+(semantic-search [1 0] [[0 1] [1 0]] 1)
+```
+
+### `optimize-trial`
+
+**Purpose:** Evaluate an objective on a parameter map and return the finite score and parameters.
+
+```hy
+(require lispyn.macros [optimize-trial])
+(optimize-trial (fn [p] (get p "n")) {"n" 3})
+```
+
+### `hyperparameter-search`
+
+**Purpose:** Rank combinations by objective score. Defaults to minimization and at most 64 trials.
+
+```hy
+(require lispyn.macros [hyperparameter-search])
+(hyperparameter-search (fn [p] (get p "n")) {"n" [3 1]})
+```
+
+### `augment-images`
+
+**Purpose:** Apply a caller-supplied transform once to each image and return a list.
+
+```hy
+(require lispyn.macros [augment-images])
+(augment-images [[1 2] [3 4]] (fn [row] (list (reversed row))))
+```
+
+### `visualize-features`
+
+**Purpose:** Return a Matplotlib heatmap figure from a feature matrix.
+
+```hy
+(require lispyn.macros [visualize-features])
+(visualize-features [[1 2] [3 4]])
+```
+
+### `feature-importance`
+
+**Purpose:** Return mean absolute attribution per feature across samples.
+
+```hy
+(require lispyn.macros [feature-importance])
+(feature-importance [[1 -2] [2 3]])
+```
+
+### `explain-prediction`
+
+**Purpose:** Return changes in a scalar prediction when each feature is replaced by its baseline.
+
+```hy
+(require lispyn.macros [explain-prediction])
+(explain-prediction sum [2 3] [0 0])
+```
+
+### `forecast-report`
+
+**Purpose:** Return MAE and RMSE for aligned finite series.
+
+```hy
+(require lispyn.macros [forecast-report])
+(forecast-report [1 2] [1 3])
+```
+
+### `walk-forward-validation`
+
+**Purpose:** Run expanding-window forecasts on complete, nonoverlapping horizons and return errors.
+
+```hy
+(require lispyn.macros [walk-forward-validation])
+(walk-forward-validation [1 2 3 4] 2 1 (fn [past horizon] [(get past -1)]))
+```
+
+### `compare-distributions`
+
+**Purpose:** Return the mean difference and empirical Kolmogorov–Smirnov distance.
+
+```hy
+(require lispyn.macros [compare-distributions])
+(compare-distributions [1 2] [2 3])
+```
+
+### `effect-size`
+
+**Purpose:** Return independent-sample Cohen's d with pooled sample variance.
+
+```hy
+(require lispyn.macros [effect-size])
+(effect-size [2 3 4] [1 2 3])
+```
+
+### `defprompt`
+
+**Purpose:** Define a callable prompt taking a field mapping.
+
+```hy
+(require lispyn.macros [defprompt])
+(defprompt greet "Hi {name}")
+(greet {"name" "Ada"})
+```
+
+### `defretriever`
+
+**Purpose:** Define a cosine retriever over an embedding matrix. Pass query and k to return ranked pairs.
+
+```hy
+(require lispyn.macros [defretriever])
+(defretriever lookup [[1 0] [0 1]])
+(lookup [1 0] 1)
+```
+
+### `with-auto-resume`
+
+**Purpose:** Bind state returned from a trusted PyTorch checkpoint when execute --resume is enabled. Otherwise start at epoch zero. Supply matching training objects.
+
+```hy
+(require lispyn.macros [with-auto-resume])
+(with-auto-resume [state model optimizer "training.pt"] (get state "epoch"))
+```
+
+### `with-gradient-accumulation`
+
+**Purpose:** Run the native PyTorch training workflow with a specified microbatch count. Returns training history like train-accumulating.
+
+```hy
+(require lispyn.macros [with-gradient-accumulation])
+(with-gradient-accumulation model data 4 :epochs 1)
+```
 
 ## Other useful Lispyn commands (not macros)
 

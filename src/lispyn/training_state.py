@@ -15,7 +15,7 @@ def _epoch(value):
     return value
 
 
-def save_training_state(model, optimizer, path, *, epoch, scheduler=None, scaler=None, history=None, include_cuda_rng=False):
+def save_training_state(model, optimizer, path, *, epoch, scheduler=None, scaler=None, history=None, include_cuda_rng=False, sampler=None):
     """Save caller-managed state atomically at a completed epoch boundary."""
     import numpy as np
     import torch
@@ -27,6 +27,7 @@ def save_training_state(model, optimizer, path, *, epoch, scheduler=None, scaler
     state = {
         "format": _FORMAT,
         "epoch": _epoch(epoch),
+        "sampler": None if sampler is None else sampler.state_dict(),
         "model": model.state_dict(),
         "optimizer": optimizer.state_dict(),
         "scheduler": None if scheduler is None else scheduler.state_dict(),
@@ -51,11 +52,11 @@ def save_training_state(model, optimizer, path, *, epoch, scheduler=None, scaler
     return path
 
 
-def resume_training(model, optimizer, path, *, scheduler=None, scaler=None, restore_rng=True):
+def resume_training(model, optimizer, path, *, scheduler=None, scaler=None, restore_rng=True, sampler=None):
     """Restore matching objects, returning completed epoch and JSON history.
 
     Use trusted local files. Loading is not transactional if supplied objects
-    are incompatible; callers own sampler and data-loader state.
+    are incompatible; samplers must implement state_dict/load_state_dict.
     """
     import numpy as np
     import torch
@@ -71,6 +72,10 @@ def resume_training(model, optimizer, path, *, scheduler=None, scaler=None, rest
     if restore_rng and state["cuda_rng"] is not None:
         if not torch.cuda.is_available() or len(state["cuda_rng"]) != torch.cuda.device_count():
             raise ValueError("CUDA RNG restoration requires the original device count")
+    if (state.get("sampler") is None) != (sampler is None):
+        raise ValueError("Checkpoint and supplied sampler must agree")
+    if sampler is not None:
+        sampler.load_state_dict(state["sampler"])
     model.load_state_dict(state["model"])
     optimizer.load_state_dict(state["optimizer"])
     if scheduler is not None:
@@ -85,3 +90,10 @@ def resume_training(model, optimizer, path, *, scheduler=None, scaler=None, rest
         if state["cuda_rng"] is not None:
             torch.cuda.set_rng_state_all(state["cuda_rng"])
     return {"epoch": epoch, "history": state["history"]}
+
+
+def auto_resume(model, optimizer, path, **options):
+    """Opt in to CLI --resume. Call after constructing matching training objects."""
+    if os.environ.get("LISPYN_RESUME") != "1":
+        return {"epoch": 0, "history": None}
+    return resume_training(model, optimizer, Path(path).expanduser(), **options)

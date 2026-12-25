@@ -58,7 +58,7 @@ def compile_hy(source: Path, *, cwd: Path | None = None, timeout: float = 120) -
         raise LispynError(f"Hy compilation timed out after {timeout} seconds for {source.name}") from exc
     if result.returncode:
         raise LispynError(
-            f"Hy compilation failed for {source.name}:\n" + (result.stderr.strip() or result.stdout.strip())
+            f"Hy compilation failed for {source.name} (exit {result.returncode}):\n" + (result.stderr.strip() or result.stdout.strip())
         )
     return result.stdout
 

@@ -65,7 +65,7 @@ For humans and AI agents: compose `defpredict-step`, `collect-batches`, `with-to
 | Analyze and visualize | `curve`, `defplot`, `bootstrap-ci`, `grad-cam` |
 | Reproduce research | `capsule`, `verify-capsule`, `reproduce` (CLI) |
 
-[124 supported macros](supported_macros/README.md) with Hy examples. Write your own macros using the [macro-authoring guide](MACRO_AUTHORING.md).
+[142 supported macros](supported_macros/README.md) with Hy examples. Write your own macros using the [macro-authoring guide](MACRO_AUTHORING.md).
 
 ## Share reproducible experiments
 
@@ -78,6 +78,8 @@ lispyn reproduce study.zip -o restored
 Optionally include a lockfile, dataset hashes, commit ID and checkpoint. Verify external datasets using `verify-capsule --dataset ID=PATH`. [Reproducibility guide](REPRODUCIBILITY.md).
 
 ## Explore
+
+[Experiment tools, reports and checkpoint recovery](EXPERIMENTS.md)
 
 - [Training and evaluation](examples/quickstart.hy) · [CPU showcase](examples/showcase.hy) · [Neural networks](examples/declarative_network.hy)
 - [Executed notebook and real results](example_generated_notebooks/quickstart_executed.ipynb) · [Notebook gallery](example_generated_notebooks/README.md)

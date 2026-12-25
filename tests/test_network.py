@@ -60,3 +60,35 @@ def test_projected_residual_cpu(tmp_path):
     from lispyn.network import make_network
     with pytest.raises(ValueError, match="residual shape mismatch"):
         make_network([3, 8, 8], [["residual", ["projection", ["identity"]], ["conv2d", 8]]])
+
+
+def test_inspection(tmp_path):
+    from lispyn.diagnostics import inspect_network
+    pytest.importorskip("torch")
+    source = tmp_path / "model.hy"
+    source.write_text('(raise (RuntimeError))\n(defnetwork net [2] (linear 8) (relu) (linear 1))')
+    assert inspect_network(source)[0]["parameters"] == 33
+
+
+def test_checkpoint_sampler(tmp_path, monkeypatch):
+    torch = pytest.importorskip("torch")
+    from lispyn.training_state import auto_resume, save_training_state
+
+    class Sampler:
+        position = 3
+
+        def state_dict(self):
+            return {"position": self.position}
+
+        def load_state_dict(self, state):
+            self.position = state["position"]
+
+    sampler = Sampler()
+    model = torch.nn.Linear(1, 1)
+    optimizer = torch.optim.SGD(model.parameters(), lr=.1)
+    path = tmp_path / "training.pt"
+    save_training_state(model, optimizer, path, epoch=2, sampler=sampler)
+    sampler.position = 0
+    monkeypatch.setenv("LISPYN_RESUME", "1")
+    assert auto_resume(model, optimizer, path, sampler=sampler)["epoch"] == 2
+    assert sampler.position == 3

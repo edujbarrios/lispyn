@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.49.0 — 2026-12-25 — Experiment integrity and research tools
+
+- Invalidate stale notebook results, retain parameter history and compile the hashed source snapshot.
+- Protect input paths, stage capsule restoration, write CV summaries atomically and support sweeps without hard links.
+- Add advisory lint checks, network inspection, hardware probes, watch and optional MCP schema and lint tools.
+- Run or resume bounded parallel grids. Support explicit checkpoint recovery and stateful samplers.
+- Add SQLite tracking, HTML dashboards, comparison reports and five new export formats.
+- Add 18 documented Hy macros for offline research and training. See [the workflow guide](EXPERIMENTS.md).
+
 ## 0.48.1 — 2026-12-24 — Safer notebook generation
 
 - Reject build and execute outputs that alias the Hy source.

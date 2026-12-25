@@ -13,7 +13,7 @@ def test_readme_links_and_length():
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     catalog = (ROOT / "supported_macros/README.md").read_text(encoding="utf-8")
     assert len(readme) < 4500
-    assert "124 supported macros" in readme and "124 macros" in catalog
+    assert "142 supported macros" in readme and "142 macros" in catalog
     for target in ("examples/quickstart.hy", "examples/showcase.hy",
                    "examples/hello.hy", "supported_macros/README.md",
                    "REPRODUCIBILITY.md", "AGENTS.md", "MACRO_AUTHORING.md"):

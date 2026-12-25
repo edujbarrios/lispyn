@@ -1038,3 +1038,130 @@
   `(defn ~name []
     (import lispyn.network [make-network :as ~helper])
     (~helper ~input-shape ~declarations)))
+
+(defmacro prompt-template [#* args]
+  "Render named fields from a mapping without evaluating expressions."
+  (setv helper (hy.gensym "research"))
+  `(do
+    (import lispyn.research [prompt-template :as ~helper])
+    (~helper ~@args)))
+
+(defmacro evaluate-prompts [#* args]
+  "Call a generator once per prompt and return scored records."
+  (setv helper (hy.gensym "research"))
+  `(do
+    (import lispyn.research [evaluate-prompts :as ~helper])
+    (~helper ~@args)))
+
+(defmacro chunk-text [#* args]
+  "Split text into character windows with optional overlap."
+  (setv helper (hy.gensym "research"))
+  `(do
+    (import lispyn.research [chunk-text :as ~helper])
+    (~helper ~@args)))
+
+(defmacro semantic-search [#* args]
+  "Rank a matrix of row embeddings by cosine similarity to a vector. Return index and score pairs."
+  (setv helper (hy.gensym "research"))
+  `(do
+    (import lispyn.research [semantic-search :as ~helper])
+    (~helper ~@args)))
+
+(defmacro optimize-trial [#* args]
+  "Evaluate an objective on a parameter map and return the finite score and parameters."
+  (setv helper (hy.gensym "research"))
+  `(do
+    (import lispyn.research [optimize-trial :as ~helper])
+    (~helper ~@args)))
+
+(defmacro hyperparameter-search [#* args]
+  "Rank combinations by objective score. Defaults to minimization and at most 64 trials."
+  (setv helper (hy.gensym "research"))
+  `(do
+    (import lispyn.research [hyperparameter-search :as ~helper])
+    (~helper ~@args)))
+
+(defmacro augment-images [#* args]
+  "Apply a caller-supplied transform once to each image and return a list."
+  (setv helper (hy.gensym "research"))
+  `(do
+    (import lispyn.research [augment-images :as ~helper])
+    (~helper ~@args)))
+
+(defmacro visualize-features [#* args]
+  "Return a Matplotlib heatmap figure from a feature matrix."
+  (setv helper (hy.gensym "research"))
+  `(do
+    (import lispyn.research [visualize-features :as ~helper])
+    (~helper ~@args)))
+
+(defmacro feature-importance [#* args]
+  "Return mean absolute attribution per feature across samples."
+  (setv helper (hy.gensym "research"))
+  `(do
+    (import lispyn.research [feature-importance :as ~helper])
+    (~helper ~@args)))
+
+(defmacro explain-prediction [#* args]
+  "Return changes in a scalar prediction when each feature is replaced by its baseline."
+  (setv helper (hy.gensym "research"))
+  `(do
+    (import lispyn.research [explain-prediction :as ~helper])
+    (~helper ~@args)))
+
+(defmacro forecast-report [#* args]
+  "Return MAE and RMSE for aligned finite series."
+  (setv helper (hy.gensym "research"))
+  `(do
+    (import lispyn.research [forecast-report :as ~helper])
+    (~helper ~@args)))
+
+(defmacro walk-forward-validation [#* args]
+  "Run expanding-window forecasts on complete, nonoverlapping horizons and return errors."
+  (setv helper (hy.gensym "research"))
+  `(do
+    (import lispyn.research [walk-forward-validation :as ~helper])
+    (~helper ~@args)))
+
+(defmacro compare-distributions [#* args]
+  "Return the mean difference and empirical Kolmogorov–Smirnov distance."
+  (setv helper (hy.gensym "research"))
+  `(do
+    (import lispyn.research [compare-distributions :as ~helper])
+    (~helper ~@args)))
+
+(defmacro effect-size [#* args]
+  "Return independent-sample Cohen's d with pooled sample variance."
+  (setv helper (hy.gensym "research"))
+  `(do
+    (import lispyn.research [effect-size :as ~helper])
+    (~helper ~@args)))
+
+(defmacro defprompt [name template]
+  "Define a function rendering a template against a field mapping."
+  (setv helper (hy.gensym "template"))
+  `(do
+    (import lispyn.research [prompt-template :as ~helper])
+    (setv ~name ((fn [text] (fn [fields] (~helper text fields))) ~template))))
+
+(defmacro defretriever [name vectors]
+  "Define a cosine retriever over row embeddings."
+  (setv helper (hy.gensym "search"))
+  `(do
+    (import lispyn.research [semantic-search :as ~helper])
+    (setv ~name ((fn [matrix] (fn [query k] (~helper query matrix k))) ~vectors))))
+
+(defmacro with-auto-resume [bindings #* body]
+  "Bind explicit epoch state from a trusted checkpoint when requested."
+  (setv helper (hy.gensym "resume"))
+  `(do
+    (import lispyn.training_state [auto-resume :as ~helper])
+    (setv ~(get bindings 0) (~helper ~@(cut bindings 1 None)))
+    ~@body))
+
+(defmacro with-gradient-accumulation [model data steps #* options]
+  "Train with an explicit number of microbatches per optimizer update."
+  (setv helper (hy.gensym "train"))
+  `(do
+    (import lispyn.workflow [train :as ~helper])
+    (~helper ~model ~data :accumulation-steps ~steps ~@options)))
