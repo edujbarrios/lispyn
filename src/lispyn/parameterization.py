@@ -11,6 +11,8 @@ Compiling a *trusted* Hy source still invokes its compile-time macros.
 from __future__ import annotations
 
 import ast
+import errno
+import shutil
 import tempfile
 from copy import deepcopy
 from hashlib import sha256
@@ -212,7 +214,16 @@ def apply_overrides(notebook, overrides):
         cell.id = "lispyn-" + sha256(identity.encode()).hexdigest()[:16]
     if normalized:
         # Store names only: values already occur in code and may be sensitive.
-        notebook.metadata.lispyn["overridden_parameters"] = sorted(normalized)
+        meta = notebook.metadata.lispyn
+        meta["overridden_parameters"] = sorted(
+            set(meta.get("overridden_parameters", ())).union(normalized)
+        )
+        notebook.metadata.pop("widgets", None)
+        for cell in notebook.cells:
+            if cell.cell_type == "code":
+                cell.outputs = []
+                cell.execution_count = None
+                cell.metadata.pop("execution", None)
     return notebook
 
 
@@ -289,11 +300,20 @@ def build_sweep(notebook, grid, output_dir, *, max_variants=MAX_VARIANTS):
         try:
             for name in [*outputs, "sweep.json"]:
                 target = directory / name
-                target.hardlink_to(stage / name)
-                published.append(target)
+                try:
+                    target.hardlink_to(stage / name)
+                except OSError as exc:
+                    if exc.errno not in (errno.ENOSYS, errno.EOPNOTSUPP, errno.EPERM,
+                                         errno.EXDEV) and getattr(exc, "winerror", 0) not in (1, 50):
+                        raise
+                    with (stage / name).open("rb") as src, target.open("xb") as dst:
+                        published.append((target, target.stat()))
+                        shutil.copyfileobj(src, dst)
+                else:
+                    published.append((target, (stage / name).stat()))
         except BaseException:
-            for target in reversed(published):
-                if target.exists() and target.samefile(stage / target.name):
+            for target, original in reversed(published):
+                if target.exists() and target.stat().st_ino == original.st_ino:
                     target.unlink()
             raise
     return directory / "sweep.json"

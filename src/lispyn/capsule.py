@@ -385,10 +385,16 @@ def reproduce_capsule(path, output):
     target = Path(output).expanduser()
     if target.exists() or target.is_symlink():
         raise LispynError("Reproduction output must be a new directory")
-    target.mkdir(parents=True, exist_ok=False)
-    for name, content in sorted(files.items()):
-        destination = target / name
-        destination.parent.mkdir(parents=True, exist_ok=True)
-        with destination.open("xb") as stream:
-            stream.write(content)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=target.parent, prefix=".restore-") as tmp:
+        stage = Path(tmp) / "contents"
+        stage.mkdir()
+        for name, content in sorted(files.items()):
+            destination = stage / name
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            with destination.open("xb") as stream:
+                stream.write(content)
+        if target.exists() or target.is_symlink():
+            raise LispynError("Reproduction output must be a new directory")
+        stage.rename(target)
     return report
